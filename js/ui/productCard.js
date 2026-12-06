@@ -4,7 +4,7 @@ import { t } from "../utils/i18n.js";
 export function productCard(p) {
   const price = p.priceRange.minVariantPrice;
   const was = Number(p.compareAtPriceRange?.minVariantPrice?.amount || 0);
-  return `<a class="card" href="/tienda/producto?handle=${encodeURIComponent(p.handle)}">
+  return `<a class="card" href="/producto?handle=${encodeURIComponent(p.handle)}">
     <div class="card__media">
       ${p.featuredImage ? `<img loading="lazy" src="${esc(p.featuredImage.url)}" alt="${esc(p.featuredImage.altText || p.title)}">` : ""}
       ${p.availableForSale ? "" : `<span class="tag">${esc(t("product.soldOut"))}</span>`}
