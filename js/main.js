@@ -7,6 +7,7 @@ const pages = {
   home: () => import("./pages/home.js"),
   catalog: () => import("./pages/catalog.js"),
   product: () => import("./pages/product.js"),
+  brands: () => import("./pages/brands.js"),
 };
 
 renderLayout();

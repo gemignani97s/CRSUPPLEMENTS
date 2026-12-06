@@ -21,4 +21,100 @@ export const CONFIG = {
   ],
   // Ponlo en false si en Shopify aún no hay mercado/moneda USD (se mostraría MXN aunque se elija USD).
   currencySelector: false,
+
+  // Tema por defecto ("dark" o "light"). El cliente puede cambiarlo con el botón del header.
+  defaultTheme: "dark",
+
+  // Cuenta de cliente: página de inicio de sesión de Shopify (cuentas de cliente nuevas).
+  // Ahí se activan Google/Facebook (Configuración > Cuentas de cliente) y la base para un programa de puntos.
+  // Si conectas un dominio propio, cámbialo por https://TU-DOMINIO/account
+  accountUrl: "https://8k2p6g-v1.myshopify.com/account",
+
+  // ---------- Menú "Productos" ----------
+  // Cada enlace filtra el catálogo por etiqueta (tags) o colección de Shopify.
+  // Varias etiquetas = el producto debe tenerlas todas (p. ej. Hombres + Joggers).
+  productMenu: [
+    { title: { es: "Suplementos", en: "Supplements" }, all: { tags: ["Suplementos"] }, links: [
+      { es: "Proteínas", en: "Protein", tags: ["Proteínas"] },
+      { es: "Creatinas", en: "Creatine", tags: ["Creatinas"] },
+      { es: "Pre entrenadores", en: "Pre-workout", tags: ["Pre Entrenadores"] },
+      { es: "Bebidas", en: "Drinks", tags: ["Bebidas"] },
+    ] },
+    { title: { es: "Hombre", en: "Men" }, all: { tags: ["Hombres"] }, links: [
+      { es: "Oversized tees", en: "Oversized tees", tags: ["Hombres", "Oversized Tees"] },
+      { es: "Compression tees", en: "Compression tees", tags: ["Hombres", "Compression Tees"] },
+      { es: "Joggers", en: "Joggers", tags: ["Hombres", "Joggers"] },
+      { es: "Tanks y cut-offs", en: "Tanks & cut-offs", tags: ["Hombres", "Tanks & Cut-Offs"] },
+      { es: "Shorts", en: "Shorts", tags: ["Shorts de Hombre"] },
+      { es: "Hoodies", en: "Hoodies", tags: ["Hombres", "Hoodie"] },
+      { es: "Jerseys", en: "Jerseys", tags: ["Jerseys"] },
+    ] },
+    { title: { es: "Mujer", en: "Women" }, all: { tags: ["Mujeres"] }, links: [
+      { es: "Leggings", en: "Leggings", tags: ["Leggings"] },
+      { es: "Tops", en: "Tops", tags: ["Tops"] },
+      { es: "Shorts", en: "Shorts", tags: ["Shorts de Dama"] },
+      { es: "Joggers", en: "Joggers", tags: ["Mujeres", "Joggers"] },
+      { es: "Oversized tees", en: "Oversized tees", tags: ["Mujeres", "Oversized Tees"] },
+    ] },
+    { title: { es: "Más", en: "More" }, links: [
+      { es: "Accesorios", en: "Accessories", tags: ["Accesorios"] },
+      { es: "Más vendidos", en: "Best sellers", collection: "best-seller" },
+      { es: "Descuentos", en: "Deals", tags: ["Descuentos"] },
+      { es: "Venta final", en: "Final sale", tags: ["SALE - Venta Final"] },
+    ] },
+  ],
+
+  // ---------- Marcas ----------
+  // Lo ideal: llenar el campo "Proveedor" (vendor) de cada producto en Shopify con su marca.
+  // Mientras siga diciendo "Mi tienda", la marca se deduce del título usando esta lista.
+  // aliases: otras formas en que aparece la marca en los títulos. strict: solo al final o inicio del título.
+  // featured: aparece en el menú desplegable de Marcas.
+  genericVendors: ["Mi tienda", "CR Supplements"],
+  numberedTitlesBrand: "YoungLA", // títulos tipo "4118 - Warrior Tees" o "W215 ..." son de esta marca
+  brands: [
+    { name: "Gymshark", group: "apparel", featured: true },
+    { name: "YoungLA", group: "apparel", featured: true, aliases: ["Youngla", "YLA"] },
+    { name: "RGMNT", group: "apparel", featured: true },
+    { name: "DarcSport", group: "apparel", featured: true, aliases: ["Darc Sport"] },
+    { name: "DFYNE", group: "apparel", featured: true },
+    { name: "Breathe Divinity", group: "apparel", featured: true, aliases: ["BreatheDivinity", "BreatheDivinty"] },
+    { name: "Controlled Insanity", group: "apparel" },
+    { name: "Civil Regime", group: "apparel", aliases: ["Civilregime"] },
+    { name: "Yeoreo", group: "apparel" },
+    { name: "Optimum Nutrition", group: "supplements", featured: true },
+    { name: "GHOST", group: "supplements", featured: true },
+    { name: "RAW", group: "supplements", featured: true, strict: true },
+    { name: "EVOGEN", group: "supplements", featured: true },
+    { name: "Dymatize", group: "supplements", featured: true },
+    { name: "Insane Labz", group: "supplements", featured: true },
+    { name: "Dragon Pharma", group: "supplements", featured: true },
+    { name: "Cellucor", group: "supplements", featured: true, aliases: ["C4"] },
+    { name: "Nutrex", group: "supplements" },
+    { name: "ISOPURE", group: "supplements" },
+    { name: "GAT", group: "supplements", strict: true },
+    { name: "NOW", group: "supplements", strict: true },
+    { name: "Life Extension", group: "supplements" },
+    { name: "RYSE", group: "supplements" },
+    { name: "ANIMAL", group: "supplements", strict: true },
+    { name: "Garden of Life", group: "supplements" },
+    { name: "MuscleTech", group: "supplements" },
+    { name: "Mutant", group: "supplements" },
+    { name: "DAS Labs", group: "supplements" },
+    { name: "Muscle Meds", group: "supplements" },
+    { name: "Miracle Moo", group: "supplements" },
+    { name: "ALLMAX", group: "supplements", aliases: ["ALL MAX"] },
+    { name: "Nordic Naturals", group: "supplements", aliases: ["NORDIC"] },
+    { name: "Hi-Tech", group: "supplements" },
+    { name: "USP Labs", group: "supplements" },
+    { name: "Solaray", group: "supplements" },
+    { name: "Solgar", group: "supplements" },
+    { name: "USN", group: "supplements", aliases: ["USN Lab"] },
+    { name: "Force Factor", group: "supplements" },
+    { name: "Premier Protein", group: "supplements" },
+    { name: "Dr. Best", group: "supplements" },
+    { name: "Barebells", group: "supplements" },
+    { name: "Xtend", group: "supplements" },
+    { name: "Labrada", group: "supplements" },
+    { name: "Nature's Way", group: "supplements" },
+  ],
 };

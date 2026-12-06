@@ -1,6 +1,10 @@
 import { shopify } from "../api/client.js";
 import * as Q from "../api/queries.js";
 import { CONFIG } from "../config.js";
+import { getBrandProducts } from "./brands.js";
+
+// tags: ["Hombres","Joggers"] → tag:"Hombres" AND tag:"Joggers" (sintaxis de búsqueda de Shopify)
+const tagQuery = (tags) => tags.map((t) => `tag:"${String(t).replace(/["\\]/g, "")}"`).join(" AND ");
 
 const cache = new Map(); // evita repetir consultas en la misma sesión
 function cached(key, fn) {
@@ -13,9 +17,19 @@ function cached(key, fn) {
 }
 
 export function getProducts(opts = {}) {
-  const { after = null, q = "", collection = "", sortKey, reverse = false } = opts;
+  const { after = null, q = "", collection = "", tags = [], brand = "", sortKey, reverse = false } = opts;
   const first = CONFIG.pageSize;
   return cached(JSON.stringify(opts), async () => {
+    if (brand) { // filtrado local sobre el índice del catálogo; "after" es la posición
+      const r = await getBrandProducts(brand);
+      const start = Number(after) || 0, end = start + first;
+      return { title: r.name, nodes: r.nodes.slice(start, end),
+        pageInfo: { hasNextPage: end < r.nodes.length, endCursor: String(end) } };
+    }
+    if (tags.length) {
+      const query = q ? `(${q}) AND ${tagQuery(tags)}` : tagQuery(tags);
+      return (await shopify(Q.SEARCH, { q: query, first, after })).products;
+    }
     if (collection) {
       const d = await shopify(Q.COLLECTION_PRODUCTS, { handle: collection, first, after, sortKey, reverse });
       if (!d.collection) return { title: "", nodes: [], pageInfo: {} };
@@ -31,3 +45,6 @@ export const getProduct = (handle) =>
 
 export const getCollections = (first = 12) =>
   cached("c:" + first, async () => (await shopify(Q.COLLECTIONS, { first })).collections.nodes);
+
+export const predictiveSearch = (q, limit = 6) =>
+  cached("ps:" + q.toLowerCase(), async () => (await shopify(Q.PREDICTIVE, { q, limit })).predictiveSearch);
