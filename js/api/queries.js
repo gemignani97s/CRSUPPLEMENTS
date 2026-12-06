@@ -2,7 +2,7 @@ import { country, apiLanguage } from "../utils/i18n.js";
 const CTX = `@inContext(country: ${country}, language: ${apiLanguage})`;
 
 const CARD = `fragment Card on Product {
-  id handle title availableForSale
+  id handle title vendor availableForSale
   featuredImage { url(transform:{maxWidth:600}) altText }
   priceRange { minVariantPrice { amount currencyCode } }
   compareAtPriceRange { minVariantPrice { amount } }
@@ -17,6 +17,14 @@ export const SEARCH = `${CARD}
 query($q:String!,$first:Int!,$after:String) ${CTX} {
   products(query:$q, first:$first, after:$after) {
     pageInfo { hasNextPage endCursor } nodes { ...Card } } }`;
+
+// Búsqueda en vivo (mientras se escribe). Shopify ya ordena por relevancia.
+export const PREDICTIVE = `${CARD}
+query($q:String!,$limit:Int!) ${CTX} {
+  predictiveSearch(query:$q, limit:$limit, limitScope:EACH, types:[PRODUCT, COLLECTION, QUERY]) {
+    queries { text }
+    collections { handle title }
+    products { ...Card } } }`;
 
 export const COLLECTION_PRODUCTS = `${CARD}
 query($handle:String!,$first:Int!,$after:String,$sortKey:ProductCollectionSortKeys,$reverse:Boolean) ${CTX} {

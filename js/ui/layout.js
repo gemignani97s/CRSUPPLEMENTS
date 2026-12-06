@@ -1,30 +1,57 @@
 import { CONFIG } from "../config.js";
-import { $, esc } from "../utils/format.js";
+import { $, $$, esc } from "../utils/format.js";
 import { t, applyI18n, languages, countries, lang, country, currency, setLanguage, setCountry } from "../utils/i18n.js";
+import { store } from "../utils/storage.js";
 import { onCartChange } from "../services/cart.js";
+import { featuredBrands, brandSlug } from "../services/brands.js";
 import { initCartDrawer, openCart } from "./cartDrawer.js";
+import { initSearch } from "./search.js";
 
-// Agregar una página al menú = agregar una línea aquí (y su html + js/pages/*.js).
-const NAV = [
-  { href: "./", key: "nav.home", pages: ["home"] },
-  { href: "catalogo.html", key: "nav.catalog", pages: ["catalog", "product"] },
-];
-
-const svg = (d) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const svg = (d, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
   menu: svg(`<path d="M4 7h16M4 12h16M4 17h16"/>`),
   close: svg(`<path d="M6 6l12 12M18 6L6 18"/>`),
   bag: svg(`<path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/>`),
-  globe: svg(`<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9S14.500 18.500 12 21c-2.500-2.500-3.500-5.500-3.500-9S9.500 5.500 12 3Z"/>`),
+  globe: svg(`<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9S14.5 18.5 12 21c-2.5-2.5-3.5-5.5-3.5-9S9.5 5.5 12 3Z"/>`),
+  user: svg(`<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>`),
+  sun: svg(`<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>`),
+  moon: svg(`<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/>`),
+  search: svg(`<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>`, 18),
+  chev: svg(`<path d="m6 9 6 6 6-6"/>`, 16),
+  arrow: svg(`<path d="M5 12h14M13 6l6 6-6 6"/>`, 16),
+  star: svg(`<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>`, 18),
 };
+
+const L = (o) => o?.[lang] ?? o?.es ?? "";
+const linkHref = (l) => {
+  if (l.collection) return `catalogo.html?collection=${encodeURIComponent(l.collection)}`;
+  return "catalogo.html?" + (l.tags || []).map((x) => "tag=" + encodeURIComponent(x)).join("&");
+};
+const brandHref = (name) => `catalogo.html?brand=${encodeURIComponent(brandSlug(name))}`;
+const DEALS = { tags: ["Descuentos"] };
+
+// ---------- Tema claro / oscuro ----------
+const getTheme = () => document.documentElement.dataset.theme || CONFIG.defaultTheme || "dark";
+function setTheme(th) {
+  document.documentElement.dataset.theme = th;
+  store.set("theme", th);
+  $$("[data-theme-toggle]").forEach(paintThemeBtn);
+}
+function paintThemeBtn(b) {
+  const dark = getTheme() === "dark";
+  b.innerHTML = (dark ? ICON.sun : ICON.moon) + (b.dataset.themeToggle === "full" ? `<span>${esc(t(dark ? "theme.toLight" : "theme.toDark"))}</span>` : "");
+  b.setAttribute("aria-label", t(dark ? "theme.toLight" : "theme.toDark"));
+  b.title = t(dark ? "theme.toLight" : "theme.toDark");
+}
 
 export function renderLayout() {
   const page = document.body.dataset.page;
-  const navLinks = () => NAV.map((n) =>
-    `<a href="${n.href}"${n.pages.includes(page) ? ' aria-current="page"' : ""}>${esc(t(n.key))}</a>`).join("");
+  const params = new URLSearchParams(location.search);
+
   const searchForm = (cls) => `
     <form class="search ${cls}" action="catalogo.html" role="search">
-      <input type="search" name="q" maxlength="100" autocomplete="off"
+      ${ICON.search}
+      <input type="search" name="q" maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="search"
         placeholder="${esc(t("search.placeholder"))}" aria-label="${esc(t("search.label"))}">
     </form>`;
   const seg = (labelKey, items, current, attr) => `
@@ -35,48 +62,165 @@ export function renderLayout() {
     seg("locale.language", languages.map((l) => ({ code: l.code, text: l.label })), lang, "data-set-lang") +
     (CONFIG.currencySelector ? seg("locale.currency", countries.map((c) => ({ code: c.code, text: c.currency })), country, "data-set-country") : "");
 
+  // ----- Contenido de los menús desplegables -----
+  const productCols = (CONFIG.productMenu || []).map((col) => `
+    <div class="mega__col">
+      ${col.all ? `<a class="mega__title" href="${linkHref(col.all)}">${esc(L(col.title))}</a>` : `<p class="mega__title">${esc(L(col.title))}</p>`}
+      <ul>${col.links.map((l) => `<li><a href="${linkHref(l)}">${esc(L(l))}</a></li>`).join("")}
+        ${col.all ? `<li><a class="mega__all" href="${linkHref(col.all)}">${esc(t("nav.seeAll"))}</a></li>` : ""}</ul>
+    </div>`).join("");
+  const brandGroup = (g) => featuredBrands().filter((b) => b.group === g)
+    .map((b) => `<a class="brand-chip" href="${brandHref(b.name)}">${esc(b.name)}</a>`).join("");
+
+  const megaProducts = `
+    <div class="mega glass" id="mega-products" hidden>
+      <div class="mega__cols">${productCols}</div>
+      <a class="mega__cta" href="catalogo.html">
+        <span class="mega__cta-k">${esc(t("nav.catalog"))}</span>
+        <strong>${esc(t("nav.ctaCatalog"))}</strong>${ICON.arrow}</a>
+    </div>`;
+  const megaBrands = `
+    <div class="mega glass" id="mega-brands" hidden>
+      <div class="mega__cols mega__cols--brands">
+        <div class="mega__col"><p class="mega__title">${esc(t("brands.group.supplements"))}</p><div class="brand-chips">${brandGroup("supplements")}</div></div>
+        <div class="mega__col"><p class="mega__title">${esc(t("brands.group.apparel"))}</p><div class="brand-chips">${brandGroup("apparel")}</div></div>
+      </div>
+      <a class="mega__cta" href="marcas.html">
+        <span class="mega__cta-k">${esc(t("nav.brands"))}</span>
+        <strong>${esc(t("nav.allBrands"))}</strong>${ICON.arrow}</a>
+    </div>`;
+
+  const isDeals = page === "catalog" && params.getAll("tag").join() === DEALS.tags.join();
+  const cur = (on) => (on ? ' aria-current="page"' : "");
+  const trigger = (id, key, on) => `<button class="nav__trigger" type="button" aria-expanded="false" aria-controls="${id}" data-mega="${id}"${on ? ' data-current="true"' : ""}>${esc(t(key))}${ICON.chev}</button>`;
+
+  // ----- Menú móvil (acordeones nativos) -----
+  const mobileProducts = (CONFIG.productMenu || []).map((col) => `
+    <details class="acc acc--sub"><summary>${esc(L(col.title))}${ICON.chev}</summary>
+      <div class="acc__body">${col.all ? `<a href="${linkHref(col.all)}">${esc(t("nav.seeAll"))}</a>` : ""}
+        ${col.links.map((l) => `<a href="${linkHref(l)}">${esc(L(l))}</a>`).join("")}</div></details>`).join("");
+
+  const accountPanel = `
+    <div class="account-panel glass" id="account-panel" hidden>
+      <p class="account-panel__title">${esc(t("account.title"))}</p>
+      <p class="account-panel__text">${esc(t("account.text"))}</p>
+      <a class="btn btn--primary btn--block" href="${esc(CONFIG.accountUrl)}" rel="noopener">${esc(t("account.signIn"))}</a>
+      <a class="btn btn--block" href="${esc(CONFIG.accountUrl)}" rel="noopener">${esc(t("account.create"))}</a>
+      <p class="account-panel__perk">${ICON.star}<span>${esc(t("account.perk"))}</span></p>
+    </div>`;
+
   document.body.insertAdjacentHTML("afterbegin", `<a class="skip-link" href="#main">${esc(t("a11y.skip"))}</a>`);
   $("#site-header").innerHTML = `
     <div class="header__inner glass">
       <button class="btn btn--icon menu-toggle" id="menu-toggle" type="button" aria-expanded="false"
         aria-controls="mobile-menu" aria-label="${esc(t("nav.menu"))}">${ICON.menu}</button>
-      <nav class="nav" aria-label="${esc(t("nav.aria"))}">${navLinks()}</nav>
+      <nav class="nav" aria-label="${esc(t("nav.aria"))}">
+        <a href="./"${cur(page === "home")}>${esc(t("nav.home"))}</a>
+        ${trigger("mega-products", "nav.products", page === "catalog" && !isDeals && !params.get("brand"))}
+        ${trigger("mega-brands", "nav.brands", page === "brands" || !!params.get("brand"))}
+        <a href="${linkHref(DEALS)}"${cur(isDeals)}>${esc(t("nav.deals"))}</a>
+      </nav>
       <a class="logo" href="./" aria-label="${esc(CONFIG.brand)}">${CONFIG.logo
         ? `<img src="${esc(CONFIG.logo)}" alt="${esc(CONFIG.brand)}" height="36" decoding="async">` : esc(CONFIG.brand)}</a>
       <div class="header__actions">
         ${searchForm("search--desktop")}
+        <button class="btn btn--icon theme-btn" type="button" data-theme-toggle></button>
         <button class="btn btn--icon locale-btn" id="locale-btn" type="button" aria-expanded="false"
           aria-controls="locale-panel" aria-label="${esc(t("locale.label"))}">${ICON.globe}<span>${lang.toUpperCase()}${CONFIG.currencySelector ? " · " + esc(currency) : ""}</span></button>
+        <button class="btn btn--icon account-btn" id="account-btn" type="button" aria-expanded="false"
+          aria-controls="account-panel" aria-label="${esc(t("account.label"))}">${ICON.user}</button>
         <button class="btn btn--icon" id="open-cart" type="button" aria-label="${esc(t("cart.open"))}">
           ${ICON.bag}<span class="btn__label">${esc(t("cart.label"))}</span><span class="badge" id="cart-count" aria-live="polite" hidden>0</span>
         </button>
       </div>
     </div>
+    ${megaProducts}${megaBrands}
     <div class="locale-panel glass" id="locale-panel" hidden>${localeControls()}</div>
+    ${accountPanel}
     <div class="mobile-menu glass" id="mobile-menu" hidden>
-      <nav aria-label="${esc(t("nav.aria"))}">${navLinks()}</nav>
       ${searchForm("search--mobile")}
-      <div>${localeControls()}</div>
+      <nav class="mobile-nav" aria-label="${esc(t("nav.aria"))}">
+        <a href="./"${cur(page === "home")}>${esc(t("nav.home"))}</a>
+        <details class="acc"><summary>${esc(t("nav.products"))}${ICON.chev}</summary>
+          <div class="acc__body">${mobileProducts}<a href="catalogo.html">${esc(t("nav.ctaCatalog"))}</a></div></details>
+        <details class="acc"><summary>${esc(t("nav.brands"))}${ICON.chev}</summary>
+          <div class="acc__body"><div class="brand-chips">${featuredBrands().map((b) => `<a class="brand-chip" href="${brandHref(b.name)}">${esc(b.name)}</a>`).join("")}</div>
+            <a href="marcas.html">${esc(t("nav.allBrands"))} →</a></div></details>
+        <a href="${linkHref(DEALS)}"${cur(isDeals)}>${esc(t("nav.deals"))}</a>
+        <a href="${esc(CONFIG.accountUrl)}" rel="noopener">${ICON.user}<span>${esc(t("account.signInShort"))}</span></a>
+      </nav>
+      <div class="mobile-menu__foot">
+        <button class="btn btn--block theme-btn--full" type="button" data-theme-toggle="full"></button>
+        <div>${localeControls()}</div>
+      </div>
     </div>`;
   $("#site-footer").innerHTML = `<div class="container">${esc(t("footer.rights"))}</div>`;
   applyI18n();
   initCartDrawer();
+  initSearch($("#site-header"));
+  $$("[data-theme-toggle]").forEach(paintThemeBtn);
 
-  const header = $("#site-header"), menu = $("#mobile-menu"), toggle = $("#menu-toggle"), panel = $("#locale-panel"), lbtn = $("#locale-btn");
+  const header = $("#site-header"), menu = $("#mobile-menu"), toggle = $("#menu-toggle");
+  const panels = { locale: [$("#locale-panel"), $("#locale-btn")], account: [$("#account-panel"), $("#account-btn")] };
+  const megas = $$("[data-mega]", header);
+
   const setMenu = (open) => { menu.hidden = !open; toggle.setAttribute("aria-expanded", String(open)); toggle.innerHTML = open ? ICON.close : ICON.menu; };
-  const setPanel = (open) => { panel.hidden = !open; lbtn.setAttribute("aria-expanded", String(open)); };
-  toggle.addEventListener("click", () => { setPanel(false); setMenu(menu.hidden); });
-  lbtn.addEventListener("click", () => { setMenu(false); setPanel(panel.hidden); });
+  const setPanel = (name, open) => { const [p, b] = panels[name]; p.hidden = !open; b.setAttribute("aria-expanded", String(open)); };
+  const setMega = (id) => megas.forEach((b) => {
+    const on = b.dataset.mega === id;
+    $("#" + b.dataset.mega).hidden = !on;
+    b.setAttribute("aria-expanded", String(on));
+  });
+  const closeAll = (except) => {
+    if (except !== "menu") setMenu(false);
+    Object.keys(panels).forEach((k) => k !== except && setPanel(k, false));
+    if (except !== "mega") setMega(null);
+  };
+
+  toggle.addEventListener("click", () => { const o = menu.hidden; closeAll("menu"); setMenu(o); });
+  Object.entries(panels).forEach(([k, [p, b]]) => b.addEventListener("click", () => { const o = p.hidden; closeAll(k); setPanel(k, o); }));
+  megas.forEach((b) => b.addEventListener("click", () => {
+    const open = b.getAttribute("aria-expanded") !== "true";
+    closeAll("mega"); setMega(open ? b.dataset.mega : null);
+  }));
+
+  // En escritorio con mouse los menús se abren al pasar el cursor (con pequeña pausa para no parpadear).
+  const fine = matchMedia("(hover: hover) and (pointer: fine)");
+  let hoverT = 0;
+  megas.forEach((b) => {
+    b.addEventListener("mouseenter", () => { if (!fine.matches) return; clearTimeout(hoverT); hoverT = setTimeout(() => { closeAll("mega"); setMega(b.dataset.mega); }, 90); });
+    b.addEventListener("mouseleave", () => clearTimeout(hoverT));
+  });
+  $$(".mega", header).forEach((m) => m.addEventListener("mouseenter", () => clearTimeout(hoverT)));
+  header.addEventListener("mouseleave", () => { if (!fine.matches) return; clearTimeout(hoverT); hoverT = setTimeout(() => setMega(null), 220); });
+  header.addEventListener("mouseenter", () => { if (fine.matches && megas.some((b) => b.getAttribute("aria-expanded") === "true")) clearTimeout(hoverT); });
+
   menu.addEventListener("click", (e) => e.target.closest("a") && setMenu(false));
-  $("#open-cart").addEventListener("click", () => { setMenu(false); setPanel(false); openCart(); });
-  document.addEventListener("click", (e) => { if (!e.target.closest("#site-header")) { setMenu(false); setPanel(false); } });
+  $("#open-cart").addEventListener("click", () => { closeAll(); openCart(); });
+  document.addEventListener("click", (e) => { if (!e.target.closest("#site-header")) closeAll(); });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
+    const openMega = megas.find((b) => b.getAttribute("aria-expanded") === "true");
+    if (openMega) { setMega(null); openMega.focus(); }
     if (!menu.hidden) { setMenu(false); toggle.focus(); }
-    if (!panel.hidden) { setPanel(false); lbtn.focus(); }
+    Object.entries(panels).forEach(([k, [p, b]]) => { if (!p.hidden) { setPanel(k, false); b.focus(); } });
   });
-  matchMedia("(min-width: 1100px)").addEventListener("change", (m) => m.matches && setMenu(false));
+  // Al salir con Tab de un menú desplegable, se cierra.
+  header.addEventListener("focusout", (e) => {
+    const to = e.relatedTarget;
+    if (!to) return; // clic en zona vacía: lo maneja el listener de document
+    const openMega = megas.find((b) => b.getAttribute("aria-expanded") === "true");
+    if (openMega && !$("#" + openMega.dataset.mega).contains(to) && !to.closest(".nav")) setMega(null);
+  });
+  // Teclado: flecha abajo en "Productos"/"Marcas" abre el menú y entra a su primer enlace.
+  megas.forEach((b) => b.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowDown") return;
+    e.preventDefault(); closeAll("mega"); setMega(b.dataset.mega);
+    $("#" + b.dataset.mega + " a")?.focus();
+  }));
+  matchMedia("(min-width: 1100px)").addEventListener("change", (m) => m.matches ? setMenu(false) : setMega(null));
   header.addEventListener("click", (e) => {
+    const th = e.target.closest("[data-theme-toggle]"); if (th) return setTheme(getTheme() === "dark" ? "light" : "dark");
     const l = e.target.closest("[data-set-lang]"); if (l) return setLanguage(l.dataset.setLang);
     const c = e.target.closest("[data-set-country]"); if (c) setCountry(c.dataset.setCountry);
   });

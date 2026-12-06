@@ -46,8 +46,59 @@
   --glass-shadow: 0 8px 32px rgba(0, 0, 0, .10);
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 -1px 0 rgba(0, 0, 0, .05);
 
+  /* Superficies de controles sobre vidrio (cambian con el tema) */
+  --ctl-bg: rgba(255, 255, 255, .55);
+  --ctl-bg-hover: rgba(255, 255, 255, .9);
+  --ctl-bg-focus: #fff;
+  --hover: rgba(0, 0, 0, .06);
+  --pill-bg: rgba(255, 255, 255, .72);
+  --sheen-a: rgba(255, 255, 255, .55);
+  --sheen-b: rgba(255, 255, 255, .22);
+  --glow: .13;
+  --overlay: rgba(0, 0, 0, .35);
+  --mark: rgba(189, 44, 47, .16);
+  color-scheme: light;
+
   /* Layout */
   --container: 1280px;
   --header-h: 64px;
   --ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+/* ============ Modo oscuro (por defecto: lo pone js/theme.js en <html data-theme>) ============ */
+:root[data-theme="dark"] {
+  --gray-50: #121216;
+  --gray-100: #17171c;
+  --gray-200: #24242b;
+  --gray-300: #2f2f37;
+  --gray-400: #4a4a55;
+  --gray-600: #a3a3ad;
+  --gray-900: #ececf1;
+
+  --color-bg: #0a0a0d;
+  --color-surface: #16161b;
+  --color-text: #f2f2f5;
+  --color-muted: #a3a3ad;
+  --color-border: rgba(255, 255, 255, .09);
+  --color-primary: #d8393c;          /* un poco más claro para buen contraste sobre negro */
+  --color-primary-hover: #e65053;
+
+  --glass-bg: rgba(20, 20, 26, .58);
+  --glass-bg-strong: rgba(16, 16, 21, .86);
+  --glass-edge: rgba(255, 255, 255, .10);
+  --glass-shadow: 0 10px 40px rgba(0, 0, 0, .55);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, .10), inset 0 -1px 0 rgba(0, 0, 0, .4);
+  --shadow: 0 10px 40px rgba(0, 0, 0, .55);
+
+  --ctl-bg: rgba(255, 255, 255, .06);
+  --ctl-bg-hover: rgba(255, 255, 255, .12);
+  --ctl-bg-focus: rgba(255, 255, 255, .1);
+  --hover: rgba(255, 255, 255, .08);
+  --pill-bg: rgba(14, 14, 18, .66);
+  --sheen-a: rgba(255, 255, 255, .10);
+  --sheen-b: rgba(255, 255, 255, .04);
+  --glow: .26;
+  --overlay: rgba(0, 0, 0, .6);
+  --mark: rgba(216, 57, 60, .3);
+  color-scheme: dark;
 }
