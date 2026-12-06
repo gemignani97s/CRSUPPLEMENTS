@@ -83,7 +83,8 @@
 @media (min-width: 420px) { .account-btn { display: inline-flex; } }
 @media (min-width: 1100px) {
   .menu-toggle { display: none; }
-  .nav { display: flex; }
+  .nav { display: flex; gap: .1rem; }
+  .nav a, .nav__trigger { padding: 0 .8rem; }
   .search--desktop { display: block; width: clamp(150px, 16vw, 250px); }
   .search--desktop input { min-height: 40px; font-size: .9375rem; }
   .locale-btn, .theme-btn { display: inline-flex; }

@@ -115,6 +115,7 @@ export function renderLayout() {
       <button class="btn btn--icon menu-toggle" id="menu-toggle" type="button" aria-expanded="false"
         aria-controls="mobile-menu" aria-label="${esc(t("nav.menu"))}">${ICON.menu}</button>
       <nav class="nav" aria-label="${esc(t("nav.aria"))}">
+        <a href="./"${cur(page === "home")}>${esc(t("nav.home"))}</a>
         ${trigger("mega-products", "nav.products", page === "catalog" && !isDeals && !params.get("brand"))}
         ${trigger("mega-brands", "nav.brands", page === "brands" || !!params.get("brand"))}
         <a href="${linkHref(DEALS)}"${cur(isDeals)}>${esc(t("nav.deals"))}</a>
