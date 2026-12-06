@@ -1,0 +1,20 @@
+import { renderLayout } from "./ui/layout.js";
+import { initCart } from "./services/cart.js";
+import { t } from "./utils/i18n.js";
+import "./integrations/index.js";
+
+const pages = {
+  home: () => import("./pages/home.js"),
+  catalog: () => import("./pages/catalog.js"),
+  product: () => import("./pages/product.js"),
+};
+
+renderLayout();
+initCart();
+const page = document.body.dataset.page;
+pages[page]?.().then((m) => m.init()).catch((e) => {
+  console.error(e);
+  document.querySelector('[data-i18n="common.loading"]')?.remove();
+  document.querySelector("main").insertAdjacentHTML("afterbegin",
+    `<p class="empty">${t("error.load")}</p>`);
+});

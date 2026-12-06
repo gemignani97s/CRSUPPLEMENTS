@@ -1,0 +1,53 @@
+/* Tokens de diseño: cambia aquí colores, tipografía y espacios. */
+:root {
+  /* Paleta del logo */
+  --color-black: #000000;
+  --color-red: #bd2c2f;
+  --color-magenta: #9b354d;
+  --color-violet: #51488d;
+  --color-white: #ffffff;
+
+  /* Escala neutra (negro → blanco) */
+  --gray-50: #f7f7f8;
+  --gray-100: #f2f2f2;
+  --gray-200: #e5e7eb;
+  --gray-300: #cfd0d0;
+  --gray-400: #b8b8b8;
+  --gray-600: #616161;
+  --gray-900: #151515;
+
+  /* Semánticos */
+  --color-bg: var(--color-white);
+  --color-surface: var(--gray-100);
+  --color-text: var(--gray-900);
+  --color-muted: var(--gray-600);
+  --color-border: var(--gray-200);
+  --color-primary: var(--color-red);       /* único acento de acción */
+  --color-primary-hover: #a42528;
+  --color-on-primary: var(--color-white);
+
+  /* Tipografía: sistema Apple, con alternativas para Windows/Android */
+  --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Formas */
+  --radius: 12px;
+  --radius-card: 20px;
+  --radius-btn: 40px;
+  --radius-pill: 9999px;
+  --shadow: 0 8px 32px rgba(0, 0, 0, .10);
+
+  /* Liquid Glass */
+  --glass-bg: rgba(255, 255, 255, .55);
+  --glass-bg-strong: rgba(255, 255, 255, .74);
+  --glass-blur: 24px;
+  --glass-saturate: 180%;
+  --glass-edge: rgba(0, 0, 0, .08);
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, .10);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 -1px 0 rgba(0, 0, 0, .05);
+
+  /* Layout */
+  --container: 1280px;
+  --header-h: 64px;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}

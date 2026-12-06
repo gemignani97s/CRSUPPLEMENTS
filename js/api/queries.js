@@ -1,0 +1,63 @@
+import { country, apiLanguage } from "../utils/i18n.js";
+const CTX = `@inContext(country: ${country}, language: ${apiLanguage})`;
+
+const CARD = `fragment Card on Product {
+  id handle title availableForSale
+  featuredImage { url(transform:{maxWidth:600}) altText }
+  priceRange { minVariantPrice { amount currencyCode } }
+  compareAtPriceRange { minVariantPrice { amount } }
+}`;
+
+export const PRODUCTS = `${CARD}
+query($first:Int!,$after:String,$sortKey:ProductSortKeys,$reverse:Boolean) ${CTX} {
+  products(first:$first, after:$after, sortKey:$sortKey, reverse:$reverse) {
+    pageInfo { hasNextPage endCursor } nodes { ...Card } } }`;
+
+export const SEARCH = `${CARD}
+query($q:String!,$first:Int!,$after:String) ${CTX} {
+  products(query:$q, first:$first, after:$after) {
+    pageInfo { hasNextPage endCursor } nodes { ...Card } } }`;
+
+export const COLLECTION_PRODUCTS = `${CARD}
+query($handle:String!,$first:Int!,$after:String,$sortKey:ProductCollectionSortKeys,$reverse:Boolean) ${CTX} {
+  collection(handle:$handle) { title description
+    products(first:$first, after:$after, sortKey:$sortKey, reverse:$reverse) {
+      pageInfo { hasNextPage endCursor } nodes { ...Card } } } }`;
+
+export const COLLECTIONS = `query($first:Int!) ${CTX} {
+  collections(first:$first) { nodes { id handle title image { url(transform:{maxWidth:600}) } } } }`;
+
+export const PRODUCT = `query($handle:String!) ${CTX} {
+  product(handle:$handle) {
+    id title descriptionHtml availableForSale
+    options { name values }
+    images(first:10) { nodes { url(transform:{maxWidth:1000}) altText } }
+    variants(first:250) { nodes {
+      id title availableForSale
+      selectedOptions { name value }
+      price { amount currencyCode }
+      compareAtPrice { amount }
+      image { url(transform:{maxWidth:1000}) } } } } }`;
+
+const CART = `fragment CartF on Cart {
+  id checkoutUrl totalQuantity
+  buyerIdentity { countryCode }
+  cost { subtotalAmount { amount currencyCode } }
+  lines(first:100) { nodes { id quantity merchandise { ... on ProductVariant {
+    id title price { amount currencyCode }
+    image { url(transform:{maxWidth:160}) }
+    product { title handle } } } } } }`;
+
+export const CART_GET = `${CART} query($id:ID!) ${CTX} { cart(id:$id) { ...CartF } }`;
+export const CART_CREATE = `${CART} mutation($lines:[CartLineInput!]) ${CTX} {
+  cartCreate(input:{lines:$lines, buyerIdentity:{countryCode:${country}}}) {
+    cart { ...CartF } userErrors { message } } }`;
+export const CART_ADD = `${CART} mutation($cartId:ID!,$lines:[CartLineInput!]!) {
+  cartLinesAdd(cartId:$cartId, lines:$lines) { cart { ...CartF } userErrors { message } } }`;
+export const CART_UPDATE = `${CART} mutation($cartId:ID!,$lines:[CartLineUpdateInput!]!) {
+  cartLinesUpdate(cartId:$cartId, lines:$lines) { cart { ...CartF } userErrors { message } } }`;
+export const CART_BUYER = `${CART} mutation($cartId:ID!,$countryCode:CountryCode!) {
+  cartBuyerIdentityUpdate(cartId:$cartId, buyerIdentity:{countryCode:$countryCode}) {
+    cart { ...CartF } userErrors { message } } }`;
+export const CART_REMOVE = `${CART} mutation($cartId:ID!,$lineIds:[ID!]!) {
+  cartLinesRemove(cartId:$cartId, lineIds:$lineIds) { cart { ...CartF } userErrors { message } } }`;

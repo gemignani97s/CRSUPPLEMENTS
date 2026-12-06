@@ -1,0 +1,50 @@
+// Diccionario en español (idioma base: si falta una clave en otro idioma se usa esta).
+export default {
+  "meta.home.title": "Inicio — {brand}",
+  "meta.home.desc": "Tienda en línea de {brand}. Conoce nuestros productos y compra de forma segura.",
+  "meta.catalog.title": "Catálogo — {brand}",
+  "meta.catalog.desc": "Explora el catálogo completo de {brand}.",
+  "meta.product.title": "Producto — {brand}",
+  "meta.product.desc": "Detalle del producto en {brand}.",
+
+  "common.loading": "Cargando…",
+  "error.load": "No pudimos cargar la tienda. Revisa tu conexión e inténtalo de nuevo.",
+  "error.generic": "Algo salió mal. Inténtalo de nuevo.",
+  "a11y.skip": "Saltar al contenido",
+
+  "nav.aria": "Principal",
+  "nav.menu": "Menú",
+  "nav.home": "Inicio",
+  "nav.catalog": "Catálogo",
+  "search.label": "Buscar productos",
+  "search.placeholder": "Buscar productos",
+  "locale.label": "Idioma y moneda",
+  "locale.language": "Idioma",
+  "locale.currency": "Moneda",
+  "footer.rights": "© {year} {brand}. Todos los derechos reservados.",
+
+  "home.collections": "Colecciones",
+  "home.new": "Novedades",
+
+  "catalog.title": "Catálogo",
+  "catalog.results": "Resultados para “{q}”",
+  "catalog.empty": "No encontramos productos. Prueba con otra búsqueda.",
+  "catalog.loadMore": "Cargar más",
+
+  "product.add": "Agregar al carrito",
+  "product.soldOut": "Agotado",
+  "product.unavailable": "No disponible",
+  "product.notFound": "Este producto no existe o ya no está disponible.",
+  "product.viewImage": "Ver imagen {n}",
+
+  "cart.open": "Abrir carrito",
+  "cart.close": "Cerrar carrito",
+  "cart.label": "Carrito",
+  "cart.title": "Tu carrito",
+  "cart.empty": "Tu carrito está vacío. Agrega un producto para empezar.",
+  "cart.subtotal": "Subtotal",
+  "cart.checkout": "Pagar",
+  "cart.remove": "Quitar",
+  "cart.dec": "Disminuir cantidad",
+  "cart.inc": "Aumentar cantidad",
+};
