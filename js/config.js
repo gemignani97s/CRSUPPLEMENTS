@@ -36,7 +36,7 @@ export const CONFIG = {
   //   Tipo de cliente: Público · URI de devolución de llamada: https://TU-DOMINIO/cuenta.html
   //   Orígenes de JavaScript: https://TU-DOMINIO · URI de cierre de sesión: https://TU-DOMINIO/
   // y pega aquí el "ID de cliente". Vacío = el botón de cuenta abre la cuenta alojada de Shopify (accountUrl).
-  customerAccount: { clientId: "" },
+  customerAccount: { clientId: "c1fa715c-44af-42de-afcb-2178cbf34907" },
 
   // Dónde leer el saldo de puntos (ver js/services/loyalty.js). "none" mientras no haya app de lealtad instalada.
   loyalty: { provider: "none", metafield: { namespace: "loyalty", key: "points" } },
