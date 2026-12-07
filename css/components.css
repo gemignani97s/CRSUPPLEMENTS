@@ -287,3 +287,24 @@ a.mega__title:hover { color: var(--color-text); }
 .brand-card__name { font-weight: 600; align-self: end; }
 .brand-card__count { font-size: .8125rem; color: var(--color-muted); align-self: start; }
 @media (max-width: 1099px) { .mega { display: none !important; } }
+
+/* ============ Marcas con foto (menú) ============ */
+.brand-tiles { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+.brand-tile { display: grid; gap: .35rem; justify-items: center; padding: .4rem; border-radius: 14px; text-align: center; transition: background .15s, transform .2s var(--ease); }
+.brand-tile:hover { background: var(--hover); transform: translateY(-2px); }
+.brand-tile__img {
+  position: relative; width: 100%; aspect-ratio: 1; border-radius: 12px; overflow: hidden;
+  background: linear-gradient(135deg, var(--color-surface), var(--gray-200)); border: 1px solid var(--glass-edge);
+}
+.brand-tile__img::after { /* brillo de vidrio sobre la foto */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(160deg, rgba(255,255,255,.18), transparent 45%);
+}
+.brand-tile__img img { width: 100%; height: 100%; object-fit: cover; animation: fade-in .35s var(--ease); }
+.brand-tile__img.has-logo { background: #fff; }
+.brand-tile__img.has-logo img { object-fit: contain; padding: 14%; }
+.brand-tile__name { font-size: .8125rem; font-weight: 600; line-height: 1.2; }
+.mega__cols--brands .brand-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.acc__body--brands .brand-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: .25rem .75rem .5rem 0; }
+.acc__body--brands > a { font-weight: 600; color: var(--color-primary); }
+@keyframes fade-in { from { opacity: 0; } }

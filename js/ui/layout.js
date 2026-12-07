@@ -3,7 +3,7 @@ import { $, $$, esc } from "../utils/format.js";
 import { t, applyI18n, languages, countries, lang, country, currency, setLanguage, setCountry } from "../utils/i18n.js";
 import { store } from "../utils/storage.js";
 import { onCartChange } from "../services/cart.js";
-import { featuredBrands, brandSlug } from "../services/brands.js";
+import { featuredBrands, brandSlug, getBrandList } from "../services/brands.js";
 import { initCartDrawer, openCart } from "./cartDrawer.js";
 import { initSearch } from "./search.js";
 
@@ -69,8 +69,11 @@ export function renderLayout() {
       <ul>${col.links.map((l) => `<li><a href="${linkHref(l)}">${esc(L(l))}</a></li>`).join("")}
         ${col.all ? `<li><a class="mega__all" href="${linkHref(col.all)}">${esc(t("nav.seeAll"))}</a></li>` : ""}</ul>
     </div>`).join("");
-  const brandGroup = (g) => featuredBrands().filter((b) => b.group === g)
-    .map((b) => `<a class="brand-chip" href="${brandHref(b.name)}">${esc(b.name)}</a>`).join("");
+  // Tarjeta de marca: logo oficial si está en CONFIG.brands[].logo; si no, se rellena con la foto de su producto más vendido.
+  const brandTile = (b) => `<a class="brand-tile" href="${brandHref(b.name)}" data-brand="${esc(brandSlug(b.name))}">
+      <span class="brand-tile__img${b.logo ? " has-logo" : ""}">${b.logo ? `<img src="${esc(b.logo)}" alt="" loading="lazy">` : ""}</span>
+      <span class="brand-tile__name">${esc(b.name)}</span></a>`;
+  const brandGroup = (g) => featuredBrands().filter((b) => b.group === g).map(brandTile).join("");
 
   const megaProducts = `
     <div class="mega glass" id="mega-products" hidden>
@@ -82,8 +85,8 @@ export function renderLayout() {
   const megaBrands = `
     <div class="mega glass" id="mega-brands" hidden>
       <div class="mega__cols mega__cols--brands">
-        <div class="mega__col"><p class="mega__title">${esc(t("brands.group.supplements"))}</p><div class="brand-chips">${brandGroup("supplements")}</div></div>
-        <div class="mega__col"><p class="mega__title">${esc(t("brands.group.apparel"))}</p><div class="brand-chips">${brandGroup("apparel")}</div></div>
+        <div class="mega__col"><p class="mega__title">${esc(t("brands.group.supplements"))}</p><div class="brand-tiles">${brandGroup("supplements")}</div></div>
+        <div class="mega__col"><p class="mega__title">${esc(t("brands.group.apparel"))}</p><div class="brand-tiles">${brandGroup("apparel")}</div></div>
       </div>
       <a class="mega__cta" href="marcas.html">
         <span class="mega__cta-k">${esc(t("nav.brands"))}</span>
@@ -144,7 +147,7 @@ export function renderLayout() {
         <details class="acc"><summary>${esc(t("nav.products"))}${ICON.chev}</summary>
           <div class="acc__body">${mobileProducts}<a href="catalogo.html">${esc(t("nav.ctaCatalog"))}</a></div></details>
         <details class="acc"><summary>${esc(t("nav.brands"))}${ICON.chev}</summary>
-          <div class="acc__body"><div class="brand-chips">${featuredBrands().map((b) => `<a class="brand-chip" href="${brandHref(b.name)}">${esc(b.name)}</a>`).join("")}</div>
+          <div class="acc__body acc__body--brands"><div class="brand-tiles">${featuredBrands().map(brandTile).join("")}</div>
             <a href="marcas.html">${esc(t("nav.allBrands"))} →</a></div></details>
         <a href="${linkHref(DEALS)}"${cur(isDeals)}>${esc(t("nav.deals"))}</a>
         <a href="${esc(CONFIG.accountUrl)}" rel="noopener">${ICON.user}<span>${esc(t("account.signInShort"))}</span></a>
@@ -158,15 +161,29 @@ export function renderLayout() {
   applyI18n();
   initCartDrawer();
   initSearch($("#site-header"));
+
+  // Fotos de marcas: se cargan la primera vez que el cliente muestra interés (hover/abrir), no en cada página.
+  let brandImgs = null;
+  const loadBrandImages = () => brandImgs ||= getBrandList().then((list) => {
+    const img = new Map(list.map((b) => [b.slug, b.image]));
+    $$(".brand-tile__img:not(.has-logo)").forEach((el) => {
+      const src = img.get(el.parentElement.dataset.brand);
+      if (src && !el.firstChild) el.innerHTML = `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">`;
+    });
+  }).catch((e) => { brandImgs = null; console.warn(e); });
   $$("[data-theme-toggle]").forEach(paintThemeBtn);
 
   const header = $("#site-header"), menu = $("#mobile-menu"), toggle = $("#menu-toggle");
   const panels = { locale: [$("#locale-panel"), $("#locale-btn")], account: [$("#account-panel"), $("#account-btn")] };
   const megas = $$("[data-mega]", header);
+  const brandsBtn = $('[data-mega="mega-brands"]', header);
+  brandsBtn.addEventListener("pointerenter", loadBrandImages);
+  brandsBtn.addEventListener("focus", loadBrandImages);
+  $$(".mobile-nav .acc", header).forEach((d) => d.addEventListener("toggle", () => d.open && loadBrandImages()));
 
   const setMenu = (open) => { menu.hidden = !open; toggle.setAttribute("aria-expanded", String(open)); toggle.innerHTML = open ? ICON.close : ICON.menu; };
   const setPanel = (name, open) => { const [p, b] = panels[name]; p.hidden = !open; b.setAttribute("aria-expanded", String(open)); };
-  const setMega = (id) => megas.forEach((b) => {
+  const setMega = (id) => (id === "mega-brands" && loadBrandImages(), megas).forEach((b) => {
     const on = b.dataset.mega === id;
     $("#" + b.dataset.mega).hidden = !on;
     b.setAttribute("aria-expanded", String(on));

@@ -2,7 +2,7 @@ import { country, apiLanguage } from "../utils/i18n.js";
 const CTX = `@inContext(country: ${country}, language: ${apiLanguage})`;
 
 const CARD = `fragment Card on Product {
-  id handle title vendor availableForSale
+  id handle title vendor tags createdAt availableForSale
   featuredImage { url(transform:{maxWidth:600}) altText }
   priceRange { minVariantPrice { amount currencyCode } }
   compareAtPriceRange { minVariantPrice { amount } }
@@ -40,6 +40,9 @@ export const PRODUCT = `query($handle:String!) ${CTX} {
     id title descriptionHtml availableForSale
     options { name values }
     images(first:10) { nodes { url(transform:{maxWidth:1000}) altText } }
+    media(first:12) { nodes { mediaContentType
+      ... on Video { previewImage { url(transform:{maxWidth:1000}) } sources { url mimeType height } }
+      ... on ExternalVideo { host embedUrl previewImage { url(transform:{maxWidth:1000}) } } } }
     variants(first:250) { nodes {
       id title availableForSale
       selectedOptions { name value }

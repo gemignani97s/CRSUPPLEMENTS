@@ -44,7 +44,7 @@ export function brandOf(p) {
 
 // Índice de todo el catálogo (solo datos de tarjeta). Se guarda 20 min en la pestaña para no repetir.
 const TTL = 20 * 60 * 1000;
-const KEY = `catalogIndex:v1:${lang}:${country}`;
+const KEY = `catalogIndex:v2:${lang}:${country}`;
 let indexPromise = null;
 export function getCatalogIndex() {
   if (indexPromise) return indexPromise;

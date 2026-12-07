@@ -10,7 +10,7 @@ export async function init() {
   const handle = param("handle");
   const p = handle ? await getProduct(handle) : null; // sin handle no se consulta la API
   const root = $("#product");
-  if (!p) { root.innerHTML = `<p class="empty">${esc(t("product.notFound"))} aqui es el error</p>`; return; }
+  if (!p) { root.innerHTML = `<p class="empty">${esc(t("product.notFound"))}</p>`; return; }
   document.title = `${p.title} — ${CONFIG.brand}`;
   emit("product:view", p);
 
