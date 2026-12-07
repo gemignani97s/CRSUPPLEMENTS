@@ -197,7 +197,9 @@ export function renderLayout() {
 
   menu.addEventListener("click", (e) => e.target.closest("a") && setMenu(false));
   $("#open-cart").addEventListener("click", () => { closeAll(); openCart(); });
-  document.addEventListener("click", (e) => { if (!e.target.closest("#site-header")) closeAll(); });
+  // Ojo: al abrir el menú se reemplaza el ícono (innerHTML), así que el elemento tocado ya no está en la página.
+  // composedPath() conserva la ruta original del toque; así un toque en el ícono no se toma como "clic afuera".
+  document.addEventListener("click", (e) => { if (!e.composedPath().includes(header)) closeAll(); });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     const openMega = megas.find((b) => b.getAttribute("aria-expanded") === "true");
