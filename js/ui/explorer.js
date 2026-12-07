@@ -191,7 +191,15 @@ export async function mountExplorer(root, opts = {}) {
     return `<label class="check${sub ? " check--sub" : ""}${!n && !on ? " is-zero" : ""}"><input type="checkbox" data-${name}="${esc(id)}"${on ? " checked" : ""}>
       <span class="check__box" aria-hidden="true"></span><span class="check__label">${esc(label)}</span><span class="check__n">${n}</span></label>`;
   }
+  // Orden fijo de marcas (por total de productos): no cambia al marcar casillas, así la lista no "salta".
+  const brandTotals = new Map();
+  all.forEach((p) => { const b = brandOf(p); if (b) brandTotals.set(b, (brandTotals.get(b) || 0) + 1); });
+  const brandOrder = [...brandTotals.keys()].sort((a, b) => brandTotals.get(b) - brandTotals.get(a) || a.localeCompare(b));
+  const body = $(".filters__body", root);
+
   function renderLists() {
+    // Al reconstruir las listas se conserva el scroll del panel y de la lista de marcas (antes saltaba).
+    const keep = [body.scrollTop, el.brands.scrollTop, el.cats.scrollTop];
     const focus = document.activeElement?.closest?.(".f-list") ? document.activeElement.getAttribute("data-cat") ?? document.activeElement.getAttribute("data-brand") : null;
     const forCats = all.filter((p) => passes(p, "cats"));
     const n = (c) => forCats.filter((p) => hasTags(p, c.tags)).length;
@@ -200,14 +208,13 @@ export async function mountExplorer(root, opts = {}) {
       flat.filter((c) => !tree.includes(c) && !tree.some((x) => x.kids.includes(c)) && S.cats.has(c.id)).map((c) => checkRow("cat", c.id, c.label, n(c), true)).join("");
 
     const forBrands = all.filter((p) => passes(p, "brands"));
-    const counts = new Map();
-    all.forEach((p) => { const b = brandOf(p); if (b) counts.set(b, counts.get(b) || 0); });
+    const counts = new Map(brandOrder.map((b) => [b, 0]));
     forBrands.forEach((p) => { const b = brandOf(p); if (b) counts.set(b, counts.get(b) + 1); });
     const f = el.bfind.value.trim().toLowerCase();
     el.brands.innerHTML = [...counts].filter(([b]) => !f || b.toLowerCase().includes(f))
-      .sort((a, b) => (S.brands.has(brandSlug(b[0])) - S.brands.has(brandSlug(a[0]))) || b[1] - a[1] || a[0].localeCompare(b[0]))
       .map(([b, c]) => checkRow("brand", brandSlug(b), b, c, S.brands.has(brandSlug(b)))).join("") || `<p class="f-empty">${esc(t("brands.empty"))}</p>`;
-    if (focus) $(`[data-cat="${CSS.escape(focus)}"], [data-brand="${CSS.escape(focus)}"]`, root)?.focus();
+    if (focus) $(`[data-cat="${CSS.escape(focus)}"], [data-brand="${CSS.escape(focus)}"]`, root)?.focus({ preventScroll: true });
+    [body.scrollTop, el.brands.scrollTop, el.cats.scrollTop] = keep;
     renderHist(all.filter((p) => passes(p, "price")));
   }
 
