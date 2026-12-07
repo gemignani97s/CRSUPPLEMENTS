@@ -10,6 +10,7 @@ const pages = {
   catalog: () => import("./pages/catalog.js"),
   product: () => import("./pages/product.js"),
   brands: () => import("./pages/brands.js"),
+  rewards: () => import("./pages/rewards.js"),
 };
 
 renderLayout();

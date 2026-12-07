@@ -108,8 +108,8 @@ export function renderLayout() {
       <p class="account-panel__title">${esc(t("account.title"))}</p>
       <p class="account-panel__text">${esc(t("account.text"))}</p>
       <a class="btn btn--primary btn--block" href="${esc(CONFIG.accountUrl)}" rel="noopener">${esc(t("account.signIn"))}</a>
-      <a class="btn btn--block" href="${esc(CONFIG.accountUrl)}" rel="noopener">${esc(t("account.create"))}</a>
-      <p class="account-panel__perk">${ICON.star}<span>${esc(t("account.perk"))}</span></p>
+      <p class="account-panel__hint">${esc(t("account.hint"))}</p>
+      <a class="account-panel__perk" href="recompensas.html">${ICON.star}<span>${esc(t("account.perk", { n: CONFIG.rewards?.signupBonus || 0 }))}</span></a>
     </div>`;
 
   document.body.insertAdjacentHTML("afterbegin", `<a class="skip-link" href="#main">${esc(t("a11y.skip"))}</a>`);
@@ -122,6 +122,7 @@ export function renderLayout() {
         ${trigger("mega-products", "nav.products", page === "catalog" && !isDeals && !params.get("brand"))}
         ${trigger("mega-brands", "nav.brands", page === "brands" || !!params.get("brand"))}
         <a href="${linkHref(DEALS)}"${cur(isDeals)}>${esc(t("nav.deals"))}</a>
+        <a class="nav__rewards" href="recompensas.html"${cur(page === "rewards")}>${ICON.star}${esc(t("nav.rewards"))}</a>
       </nav>
       <a class="logo" href="./" aria-label="${esc(CONFIG.brand)}">${CONFIG.logo
         ? `<img src="${esc(CONFIG.logo)}" alt="${esc(CONFIG.brand)}" height="36" decoding="async">` : esc(CONFIG.brand)}</a>
@@ -150,6 +151,7 @@ export function renderLayout() {
           <div class="acc__body acc__body--brands"><div class="brand-tiles">${featuredBrands().map(brandTile).join("")}</div>
             <a href="marcas.html">${esc(t("nav.allBrands"))} →</a></div></details>
         <a href="${linkHref(DEALS)}"${cur(isDeals)}>${esc(t("nav.deals"))}</a>
+        <a href="recompensas.html"${cur(page === "rewards")}>${ICON.star}<span>${esc(t("nav.rewards"))}</span></a>
         <a href="${esc(CONFIG.accountUrl)}" rel="noopener">${ICON.user}<span>${esc(t("account.signInShort"))}</span></a>
       </nav>
       <div class="mobile-menu__foot">

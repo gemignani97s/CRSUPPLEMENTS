@@ -1,5 +1,6 @@
 import { $, $$, money, esc } from "../utils/format.js";
 import { t } from "../utils/i18n.js";
+import { pointsFor } from "../services/rewards.js";
 import { onCartChange, updateLine, removeLine, goToCheckout } from "../services/cart.js";
 
 let lastFocus = null;
@@ -57,6 +58,7 @@ function render(cart) {
 
   $("#cart-foot").innerHTML = lines.length ? `
     <div class="subtotal"><span>${esc(t("cart.subtotal"))}</span><strong>${money(cart.cost.subtotalAmount.amount, cart.cost.subtotalAmount.currencyCode)}</strong></div>
+    ${pointsFor(cart.cost.subtotalAmount.amount) ? `<p class="earn earn--cart">★ ${esc(t("rewards.cartLine", { n: pointsFor(cart.cost.subtotalAmount.amount) }))} · <a href="recompensas.html">${esc(t("rewards.more"))}</a></p>` : ""}
     <button class="btn btn--primary btn--block" id="checkout" type="button">${esc(t("cart.checkout"))}</button>` : "";
   $("#checkout")?.addEventListener("click", goToCheckout);
 

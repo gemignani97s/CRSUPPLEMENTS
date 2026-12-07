@@ -5,6 +5,7 @@ import { openCart } from "../ui/cartDrawer.js";
 import { emit } from "../utils/hooks.js";
 import { CONFIG } from "../config.js";
 import { t } from "../utils/i18n.js";
+import { pointsFor } from "../services/rewards.js";
 
 // Videos que subas al producto en Shopify (archivo de video o YouTube/Vimeo) aparecen bajo la galería.
 function videoBlock(p) {
@@ -44,7 +45,7 @@ export async function init() {
       ${images.length > 1 ? `<div class="thumbs">${images.map((i, n) =>
         `<button type="button" class="thumb ${n === 0 ? "is-on" : ""}" data-src="${esc(i.url)}" aria-label="${esc(t("product.viewImage", { n: n + 1 }))}"><img src="${esc(i.url)}" alt=""></button>`).join("")}</div>` : ""}
       ${videoBlock(p)}</div>
-    <div class="info"><h1>${esc(p.title)}</h1><p class="price" id="price"></p>
+    <div class="info"><h1>${esc(p.title)}</h1><p class="price" id="price"></p><p class="earn" id="earn" hidden></p>
       <div id="options"></div>
       <button class="btn btn--primary btn--block" id="add" type="button"></button>
       <div class="prose" id="prose"></div></div>`;
@@ -69,6 +70,9 @@ export async function init() {
     if (!v) { $("#price").textContent = ""; btn.disabled = true; btn.textContent = t("product.unavailable"); return; }
     $("#price").innerHTML = money(v.price.amount, v.price.currencyCode) +
       (Number(v.compareAtPrice?.amount) > Number(v.price.amount) ? ` <s>${money(v.compareAtPrice.amount, v.price.currencyCode)}</s>` : "");
+    const pts = pointsFor(v.price.amount), earn = $("#earn");
+    earn.hidden = !pts;
+    if (pts) earn.innerHTML = `★ ${esc(t("rewards.earnLine", { n: pts }))} · <a href="recompensas.html">${esc(t("rewards.more"))}</a>`;
     if (v.image) $("#main-img").src = v.image.url;
     btn.disabled = !v.availableForSale;
     btn.textContent = v.availableForSale ? t("product.add") : t("product.soldOut");

@@ -30,6 +30,18 @@ export const CONFIG = {
   // Si conectas un dominio propio, cámbialo por https://TU-DOMINIO/account
   accountUrl: "https://8k2p6g-v1.myshopify.com/account",
 
+  // ---------- Programa de recompensas (puntos por compra) ----------
+  // VALORES DE EJEMPLO: ajústalos a tu negocio y pon LOS MISMOS en tu app de lealtad de Shopify.
+  // Con estos: 1 punto por cada $10 gastados; 100 puntos = $50 de descuento (equivale a 5% de regreso).
+  rewards: {
+    enabled: true,
+    pointsPerUnit: 0.1,   // puntos por cada $1 (0.1 = 1 punto por cada $10)
+    redeemPoints: 100,    // cada tantos puntos...
+    redeemValue: 50,      // ...valen esta cantidad de descuento
+    signupBonus: 100,     // puntos de regalo al crear la cuenta
+    birthdayBonus: 200,   // puntos en su cumpleaños
+  },
+
   // ---------- Menú "Productos" ----------
   // Cada enlace filtra el catálogo por etiqueta (tags) o colección de Shopify.
   // Varias etiquetas = el producto debe tenerlas todas (p. ej. Hombres + Joggers).
