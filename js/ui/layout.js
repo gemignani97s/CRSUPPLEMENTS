@@ -6,6 +6,7 @@ import { onCartChange } from "../services/cart.js";
 import { featuredBrands, brandSlug, getBrandList } from "../services/brands.js";
 import { initCartDrawer, openCart } from "./cartDrawer.js";
 import { initSearch } from "./search.js";
+import { authEnabled, isSignedIn, greetingName, signIn, signOut } from "../services/customerAuth.js";
 
 const svg = (d, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
@@ -103,12 +104,23 @@ export function renderLayout() {
       <div class="acc__body">${col.all ? `<a href="${linkHref(col.all)}">${esc(t("nav.seeAll"))}</a>` : ""}
         ${col.links.map((l) => `<a href="${linkHref(l)}">${esc(L(l))}</a>`).join("")}</div></details>`).join("");
 
-  const accountPanel = `
+  // Con la Customer Account API configurada, la sesión vive en esta web; si no, se usa la cuenta alojada de Shopify.
+  const signedIn = authEnabled() && isSignedIn();
+  const signInCta = authEnabled()
+    ? `<button class="btn btn--primary btn--block" type="button" data-signin>${esc(t("account.signIn"))}</button>`
+    : `<a class="btn btn--primary btn--block" href="${esc(CONFIG.accountUrl)}" rel="noopener">${esc(t("account.signIn"))}</a>`;
+  const accountPanel = signedIn ? `
+    <div class="account-panel glass" id="account-panel" hidden>
+      <p class="account-panel__title">${esc(greetingName() ? t("acct.hello", { name: greetingName() }) : t("acct.helloAnon"))}</p>
+      <a class="btn btn--primary btn--block" href="cuenta.html">${esc(t("acct.mine"))}</a>
+      <button class="btn btn--block" type="button" data-signout>${esc(t("acct.signOut"))}</button>
+    </div>` : `
     <div class="account-panel glass" id="account-panel" hidden>
       <p class="account-panel__title">${esc(t("account.title"))}</p>
       <p class="account-panel__text">${esc(t("account.text"))}</p>
-      <a class="btn btn--primary btn--block" href="${esc(CONFIG.accountUrl)}" rel="noopener">${esc(t("account.signIn"))}</a>
+      ${signInCta}
       <p class="account-panel__hint">${esc(t("account.hint"))}</p>
+      <a class="account-panel__perk" href="cuenta.html">${ICON.user}<span>${esc(t("acct.mine"))} →</span></a>
       <a class="account-panel__perk" href="recompensas.html">${ICON.star}<span>${esc(t("account.perk", { n: CONFIG.rewards?.signupBonus || 0 }))}</span></a>
     </div>`;
 
@@ -152,7 +164,7 @@ export function renderLayout() {
             <a href="marcas.html">${esc(t("nav.allBrands"))} →</a></div></details>
         <a href="${linkHref(DEALS)}"${cur(isDeals)}>${esc(t("nav.deals"))}</a>
         <a href="recompensas.html"${cur(page === "rewards")}>${ICON.star}<span>${esc(t("nav.rewards"))}</span></a>
-        <a href="${esc(CONFIG.accountUrl)}" rel="noopener">${ICON.user}<span>${esc(t("account.signInShort"))}</span></a>
+        <a href="cuenta.html"${cur(page === "account")}>${ICON.user}<span>${esc(t(signedIn ? "acct.mine" : "account.signInShort"))}</span></a>
       </nav>
       <div class="mobile-menu__foot">
         <button class="btn btn--block theme-btn--full" type="button" data-theme-toggle="full"></button>
@@ -176,6 +188,8 @@ export function renderLayout() {
   $$("[data-theme-toggle]").forEach(paintThemeBtn);
 
   const header = $("#site-header"), menu = $("#mobile-menu"), toggle = $("#menu-toggle");
+  $$("#account-panel [data-signin]").forEach((b) => b.addEventListener("click", () => signIn()));
+  $$("#account-panel [data-signout]").forEach((b) => b.addEventListener("click", signOut));
   const panels = { locale: [$("#locale-panel"), $("#locale-btn")], account: [$("#account-panel"), $("#account-btn")] };
   const megas = $$("[data-mega]", header);
   const brandsBtn = $('[data-mega="mega-brands"]', header);

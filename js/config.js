@@ -30,6 +30,17 @@ export const CONFIG = {
   // Si conectas un dominio propio, cámbialo por https://TU-DOMINIO/account
   accountUrl: "https://8k2p6g-v1.myshopify.com/account",
 
+  // ---------- Página "Mi cuenta" (cuenta.html) ----------
+  // Para que el cliente vea sus datos, pedidos y puntos DENTRO de esta tienda:
+  // Shopify > canal de ventas "Headless" > tu storefront > Customer Account API > Configuración:
+  //   Tipo de cliente: Público · URI de devolución de llamada: https://TU-DOMINIO/cuenta.html
+  //   Orígenes de JavaScript: https://TU-DOMINIO · URI de cierre de sesión: https://TU-DOMINIO/
+  // y pega aquí el "ID de cliente". Vacío = el botón de cuenta abre la cuenta alojada de Shopify (accountUrl).
+  customerAccount: { clientId: "" },
+
+  // Dónde leer el saldo de puntos (ver js/services/loyalty.js). "none" mientras no haya app de lealtad instalada.
+  loyalty: { provider: "none", metafield: { namespace: "loyalty", key: "points" } },
+
   // ---------- Programa de recompensas (puntos por compra) ----------
   // VALORES DE EJEMPLO: ajústalos a tu negocio y pon LOS MISMOS en tu app de lealtad de Shopify.
   // Con estos: 1 punto por cada $10 gastados; 100 puntos = $50 de descuento (equivale a 5% de regreso).

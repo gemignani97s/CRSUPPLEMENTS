@@ -11,6 +11,7 @@ const pages = {
   product: () => import("./pages/product.js"),
   brands: () => import("./pages/brands.js"),
   rewards: () => import("./pages/rewards.js"),
+  account: () => import("./pages/account.js"),
 };
 
 renderLayout();

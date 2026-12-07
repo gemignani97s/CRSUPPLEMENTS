@@ -24,7 +24,7 @@ export function init() {
       <p class="lead">${esc(t("rewards.lead", { per: m(per), pts: rules.redeemPoints, val: m(rules.redeemValue) }))}</p>
       <div class="hero__ctas">
         <a class="btn btn--primary btn--lg" href="${esc(CONFIG.accountUrl)}" rel="noopener">${esc(t("rewards.join"))}</a>
-        <a class="btn btn--glass btn--lg" href="${esc(CONFIG.accountUrl)}" rel="noopener">${esc(t("rewards.signIn"))}</a>
+        <a class="btn btn--glass btn--lg" href="cuenta.html">${esc(t("rewards.signIn"))}</a>
       </div>
       ${rules.signupBonus ? `<p class="rw-bonus">🎁 ${esc(t("rewards.signupBonus", { n: rules.signupBonus }))}</p>` : ""}
       <div class="rw-card3d" aria-hidden="true"><div class="rw-card3d__in">
