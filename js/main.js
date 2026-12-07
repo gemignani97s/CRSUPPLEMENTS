@@ -1,6 +1,8 @@
 import { renderLayout } from "./ui/layout.js";
 import { initCart } from "./services/cart.js";
 import { t } from "./utils/i18n.js";
+import { initQuickAdd } from "./ui/quickAdd.js";
+import { initSmoothScroll } from "./ui/smoothScroll.js";
 import "./integrations/index.js";
 
 const pages = {
@@ -12,6 +14,8 @@ const pages = {
 
 renderLayout();
 initCart();
+initQuickAdd();
+initSmoothScroll();
 const page = document.body.dataset.page;
 pages[page]?.().then((m) => m.init()).catch((e) => {
   console.error(e);

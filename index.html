@@ -11,12 +11,90 @@
   <link rel="stylesheet" href="/css/variables.css">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/home.css">
 </head>
 <body data-page="home">
   <header id="site-header" class="site-header"></header>
-  <main id="main" class="container">
-    <section><h2 data-i18n="home.collections">Colecciones</h2><div class="tiles" id="collections"></div></section>
-    <section><h2 data-i18n="home.new">Novedades</h2><div class="grid" id="featured"></div></section>
+  <main id="main">
+    <!-- Las 4 categorías globales, siempre arriba -->
+    <div class="container">
+      <nav class="cat-strip" id="collections" data-i18n-attr="aria-label:home.collections"></nav>
+    </div>
+
+    <!-- HERO -->
+    <section class="hero container" aria-labelledby="hero-title">
+      <div class="hero__panel glass">
+        <div class="hero__copy">
+          <p class="eyebrow"><span class="dot" aria-hidden="true"></span><span data-i18n="home.hero.eyebrow">Nuevos ingresos cada semana</span></p>
+          <h1 id="hero-title"><span data-i18n="home.hero.title1">Entrena fuerte.</span> <span class="grad" data-i18n="home.hero.title2">Recupera mejor.</span></h1>
+          <p class="hero__lead" data-i18n="home.hero.lead">Suplementos y ropa deportiva de las marcas que usan los que entrenan en serio.</p>
+          <div class="hero__ctas">
+            <a class="btn btn--primary btn--lg" href="catalogo.html?tag=Suplementos" data-i18n="home.hero.cta1">Comprar suplementos</a>
+            <a class="btn btn--glass btn--lg" href="#novedades" data-i18n="home.hero.cta2">Ver novedades</a>
+          </div>
+          <ul class="hero__stats" id="hero-stats" aria-live="polite"></ul>
+        </div>
+        <div class="hero__stage" id="hero-stage" aria-roledescription="carousel" data-i18n-attr="aria-label:home.new">
+          <div class="hero__glow" aria-hidden="true"></div>
+          <div class="hero__cards" id="hero-cards"></div>
+          <div class="hero__caption glass" id="hero-caption" aria-live="polite" data-qa-host></div>
+          <div class="hero__dots" id="hero-dots"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ESTUDIO 3D (animación al hacer scroll) -->
+    <section class="studio" id="studio" aria-labelledby="studio-title">
+      <div class="studio__sticky">
+        <div class="studio__head container">
+          <p class="eyebrow eyebrow--plain" data-i18n="home.studio.eyebrow">En el estudio</p>
+          <h2 id="studio-title" data-i18n="home.studio.title">Los más vendidos, bajo la luz</h2>
+        </div>
+        <div class="studio__set" id="studio-set">
+          <div class="studio__cove" aria-hidden="true"></div>
+          <div class="softbox softbox--l" aria-hidden="true"><span></span></div>
+          <div class="softbox softbox--r" aria-hidden="true"><span></span></div>
+          <div class="beam beam--l" aria-hidden="true"></div>
+          <div class="beam beam--r" aria-hidden="true"></div>
+          <div class="studio__product" id="studio-product">
+            <div class="studio__spin" id="studio-spin"></div>
+            <div class="studio__reflection" id="studio-reflection" aria-hidden="true"></div>
+          </div>
+          <div class="studio__pedestal" aria-hidden="true"></div>
+          <div class="studio__sweep" aria-hidden="true"></div>
+        </div>
+        <div class="studio__info glass" id="studio-info" aria-live="polite" data-qa-host></div>
+        <div class="studio__progress" aria-hidden="true"><span id="studio-bar"></span></div>
+      </div>
+    </section>
+
+    <!-- MARCAS -->
+    <section class="brands-band" aria-labelledby="bb-title">
+      <div class="container section-head">
+        <h2 id="bb-title" data-i18n="home.brands">Marcas que manejamos</h2>
+        <a class="link-arrow" href="marcas.html" data-i18n="nav.allBrands">Ver todas las marcas</a>
+      </div>
+      <div class="marquee" id="brand-marquee"></div>
+    </section>
+
+    <!-- NOVEDADES -->
+    <section class="container" id="novedades" aria-labelledby="new-title">
+      <div class="section-head">
+        <h2 id="new-title" data-i18n="home.new">Novedades</h2>
+        <a class="link-arrow" href="catalogo.html?sort=new" data-i18n="nav.seeAll">Ver todo</a>
+      </div>
+      <div class="rail" id="featured"></div>
+    </section>
+
+    <!-- COMPRA RÁPIDA con filtros -->
+    <section class="container quick-shop" id="compra-rapida" aria-labelledby="qs-title">
+      <div class="section-head">
+        <div><h2 id="qs-title" data-i18n="home.quick.title">Compra rápida</h2>
+          <p class="lead" data-i18n="home.quick.lead">Filtra por precio, marca o categoría y agrega al carrito sin salir de aquí.</p></div>
+        <a class="link-arrow" href="catalogo.html" data-i18n="nav.ctaCatalog">Ver todo el catálogo</a>
+      </div>
+      <div id="shop"></div>
+    </section>
   </main>
   <footer id="site-footer" class="site-footer"></footer>
   <script type="module" src="/js/main.js"></script>

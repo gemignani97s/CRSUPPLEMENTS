@@ -48,3 +48,23 @@ export const getCollections = (first = 12) =>
 
 export const predictiveSearch = (q, limit = 6) =>
   cached("ps:" + q.toLowerCase(), async () => (await shopify(Q.PREDICTIVE, { q, limit })).predictiveSearch);
+
+// Todos los productos de una colección o búsqueda (para filtrar en el navegador). Tope: 1,000.
+export function getAllProducts({ q = "", collection = "" } = {}) {
+  return cached("all:" + collection + ":" + q, async () => {
+    const out = [];
+    let after = null, title = "";
+    for (let i = 0; i < 4; i++) {
+      let page;
+      if (collection) {
+        const d = await shopify(Q.COLLECTION_PRODUCTS, { handle: collection, first: 250, after, sortKey: "BEST_SELLING", reverse: false });
+        if (!d.collection) break;
+        title = d.collection.title; page = d.collection.products;
+      } else page = (await shopify(Q.SEARCH, { q, first: 250, after })).products;
+      out.push(...page.nodes);
+      if (!page.pageInfo.hasNextPage) break;
+      after = page.pageInfo.endCursor;
+    }
+    return { title, nodes: out };
+  });
+}

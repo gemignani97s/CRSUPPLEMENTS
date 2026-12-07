@@ -1,8 +1,7 @@
 import { $, param } from "../utils/format.js";
-import { getProducts } from "../services/products.js";
-import { productCard } from "../ui/productCard.js";
 import { t, lang } from "../utils/i18n.js";
 import { CONFIG } from "../config.js";
+import { mountExplorer } from "../ui/explorer.js";
 
 // Busca en el menú de Productos el nombre de un filtro de etiquetas (p. ej. Hombres+Joggers → "Hombre · Joggers").
 function tagTitle(tags) {
@@ -18,26 +17,15 @@ function tagTitle(tags) {
 
 export async function init() {
   const sp = new URLSearchParams(location.search);
-  const q = param("q") || "", collection = param("collection") || "", brand = param("brand") || "";
+  const q = (param("q") || "").slice(0, 100), collection = param("collection") || "", brand = param("brand") || "";
   const tags = sp.getAll("tag").filter(Boolean).slice(0, 4);
-  let after = null;
-  const grid = $("#grid"), more = $("#more");
+  const setTitle = (s) => { $("#title").textContent = s; document.title = `${s} — ${CONFIG.brand}`; };
 
-  async function load() {
-    more.disabled = true;
-    try {
-      const r = await getProducts({ q, collection, tags, brand, after });
-      if (r.title) $("#title").textContent = r.title;
-      grid.insertAdjacentHTML("beforeend", r.nodes.map(productCard).join(""));
-      after = r.pageInfo?.endCursor;
-      more.hidden = !r.pageInfo?.hasNextPage;
-      if (!grid.children.length) grid.innerHTML = `<p class="empty">${t("catalog.empty")}</p>`;
-    } finally { more.disabled = false; }
-  }
-  if (q) $("#title").textContent = t("catalog.results", { q });
-  else if (tags.length) $("#title").textContent = tagTitle(tags);
-  if (tags.length || brand || collection || q) document.title = `${$("#title").textContent} — ${CONFIG.brand}`;
-  more.addEventListener("click", load);
-  await load();
-  if (brand || collection) document.title = `${$("#title").textContent} — ${CONFIG.brand}`;
+  if (q) setTitle(t("catalog.results", { q }));
+  else if (tags.length) setTitle(tagTitle(tags));
+
+  await mountExplorer($("#shop"), {
+    q, collection, tags, brand, syncUrl: true,
+    onTitle: (s) => { if (!q && !tags.length) setTitle(s); },
+  });
 }

@@ -57,6 +57,7 @@
   --glow: .13;
   --overlay: rgba(0, 0, 0, .35);
   --mark: rgba(189, 44, 47, .16);
+  --panel-bg: rgba(255, 255, 255, .97);
   color-scheme: light;
 
   /* Layout */
@@ -100,5 +101,6 @@
   --glow: .26;
   --overlay: rgba(0, 0, 0, .6);
   --mark: rgba(216, 57, 60, .3);
+  --panel-bg: rgba(18, 18, 23, .97);
   color-scheme: dark;
 }
