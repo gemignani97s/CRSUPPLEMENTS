@@ -43,6 +43,9 @@ export function getProducts(opts = {}) {
 export const getProduct = (handle) =>
   cached("p:" + handle, async () => (await shopify(Q.PRODUCT, { handle })).product);
 
+export const getBestSellers = (q = "", first = 3) =>
+  cached("bs:" + q + first, async () => (await shopify(Q.BEST_SELLERS, { q, first })).products.nodes);
+
 export const getCollections = (first = 12) =>
   cached("c:" + first, async () => (await shopify(Q.COLLECTIONS, { first })).collections.nodes);
 

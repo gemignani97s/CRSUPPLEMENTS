@@ -121,7 +121,7 @@ export default {
   "home.stat.products": "products",
   "home.stat.brands": "brands",
   "home.stat.secure": "secure checkout",
-  "home.studio.eyebrow": "In the studio",
+  "home.studio.eyebrow": "Tonight's favorites",
   "home.studio.title": "Best sellers, under the lights",
   "home.brands": "Brands we carry",
   "home.quick.title": "Quick shop",

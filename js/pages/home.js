@@ -1,6 +1,7 @@
 import { $, $$, esc, money } from "../utils/format.js";
 import { t } from "../utils/i18n.js";
-import { getCollections } from "../services/products.js";
+import { getCollections, getBestSellers } from "../services/products.js";
+import { mountStudio } from "../ui/studio.js";
 import { getCatalogIndex, getBrandList, brandOf } from "../services/brands.js";
 import { productCard } from "../ui/productCard.js";
 import { mountExplorer } from "../ui/explorer.js";
@@ -37,8 +38,11 @@ export async function init() {
   $("#featured").innerHTML = fresh.slice(0, 12).map(productCard).join("");
 
   // ---------- Estudio 3D ----------
-  const best = all.filter((p) => p.availableForSale && p.featuredImage && (p.tags || []).includes("Suplementos")).slice(0, 3);
-  if (best.length) studio(best); else $("#studio").remove();
+  // Los más vendidos de Suplementos según Shopify (con modelo 3D si lo tienen).
+  getBestSellers('tag:"Suplementos" AND available_for_sale:true', 6)
+    .then((list) => list.filter((p) => p.featuredImage).slice(0, 3))
+    .catch(() => all.filter((p) => p.availableForSale && p.featuredImage && (p.tags || []).includes("Suplementos")).slice(0, 3))
+    .then((best) => { if (best.length) mountStudio(best); else $("#studio").remove(); });
 
   // ---------- Marcas ----------
   getBrandList().then((list) => {
@@ -102,54 +106,4 @@ function hero(items) {
     stage.style.setProperty("--ry", `${((e.clientX - r.left) / r.width - .5) * 14}deg`);
   });
   show(0); auto();
-}
-
-// Estudio: escenario fotográfico con luces. Al hacer scroll el producto gira, la cámara se acerca y
-// cambia al siguiente producto; las luces se encienden según el avance.
-function studio(items) {
-  const sec = $("#studio"), spin = $("#studio-spin"), refl = $("#studio-reflection"), info = $("#studio-info"), bar = $("#studio-bar"), set = $("#studio-set");
-  const img = (p, cls) => `<img class="${cls}" src="${esc(big(p.featuredImage.url, 900))}" alt="${esc(p.featuredImage.altText || p.title)}" decoding="async" loading="lazy">`;
-  spin.innerHTML = items.map((p, i) => img(p, "studio__img" + (i ? "" : " is-on"))).join("");
-  refl.innerHTML = items.map((p, i) => img(p, "studio__img" + (i ? "" : " is-on"))).join("");
-  $$("img", refl).forEach((i) => (i.alt = ""));
-  sec.style.setProperty("--n", items.length);
-
-  let shown = -1;
-  function caption(i) {
-    if (i === shown) return; shown = i;
-    $$(".studio__img", sec).forEach((el) => el.classList.toggle("is-on", +[...el.parentElement.children].indexOf(el) === i));
-    const p = items[i], b = brandOf(p);
-    info.innerHTML = `<span class="studio__step">${String(i + 1).padStart(2, "0")} / ${String(items.length).padStart(2, "0")}</span>
-      ${b ? `<span class="hero__brand">${esc(b)}</span>` : ""}
-      <a class="studio__name" href="${href(p)}">${esc(p.title)}</a>
-      <span class="hero__row"><strong>${priceOf(p)}</strong>
-        <button class="btn btn--primary btn--sm" type="button" data-qa="${esc(p.handle)}">${esc(t("qa.label"))}</button></span>`;
-  }
-  caption(0);
-  if (reduce) { sec.classList.add("is-static"); return; }
-
-  let ticking = false, mx = 0, my = 0;
-  function frame() {
-    ticking = false;
-    const r = sec.getBoundingClientRect();
-    const total = r.height - innerHeight;
-    const prog = Math.min(1, Math.max(0, -r.top / (total || 1)));
-    const seg = prog * items.length, i = Math.min(items.length - 1, Math.floor(seg)), local = seg - i;
-    caption(i);
-    // giro: de -28° a 28° dentro de cada producto; acercamiento de cámara y luces según avance global
-    sec.style.setProperty("--spin", `${(-28 + local * 56) + mx * 10}deg`);
-    sec.style.setProperty("--tilt", `${my * -6}deg`);
-    sec.style.setProperty("--zoom", (0.86 + Math.sin(local * Math.PI) * 0.14).toFixed(3));
-    sec.style.setProperty("--light", Math.min(1, prog * 4).toFixed(3));
-    sec.style.setProperty("--sweep", `${(local * 140 - 20).toFixed(1)}%`);
-    bar.style.transform = `scaleX(${prog})`;
-  }
-  const req = () => { if (!ticking) { ticking = true; requestAnimationFrame(frame); } };
-  addEventListener("scroll", req, { passive: true });
-  addEventListener("resize", req);
-  if (fine) set.addEventListener("pointermove", (e) => {
-    const r = set.getBoundingClientRect();
-    mx = (e.clientX - r.left) / r.width - .5; my = (e.clientY - r.top) / r.height - .5; req();
-  });
-  frame();
 }

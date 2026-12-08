@@ -122,7 +122,7 @@ export default {
   "home.stat.products": "productos",
   "home.stat.brands": "marcas",
   "home.stat.secure": "pago seguro",
-  "home.studio.eyebrow": "En el estudio",
+  "home.studio.eyebrow": "Los favoritos de la noche",
   "home.studio.title": "Los más vendidos, bajo la luz",
   "home.brands": "Marcas que manejamos",
   "home.quick.title": "Compra rápida",

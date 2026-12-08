@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://cdn.shopify.com https://assets.zyrosite.com; font-src 'self'; connect-src 'self' https://8k2p6g-v1.myshopify.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https://cdn.shopify.com https://assets.zyrosite.com; font-src 'self'; connect-src 'self' blob: data: https://8k2p6g-v1.myshopify.com https://cdn.shopify.com https://www.gstatic.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title data-i18n="meta.home.title">CR Supplements</title>
   <meta name="description" content="Tienda en línea de CR Supplements. Conoce nuestros productos y compra de forma segura." data-i18n-attr="content:meta.home.desc">
@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/components.css">
   <link rel="stylesheet" href="/css/home.css">
+  <link rel="stylesheet" href="/css/studio.css">
 </head>
 <body data-page="home">
   <header id="site-header" class="site-header"></header>
@@ -43,7 +44,7 @@
       </div>
     </section>
 
-    <!-- ESTUDIO 3D (animación al hacer scroll) -->
+    <!-- LOS MÁS VENDIDOS: escenario de noche con haz de luz (animación al hacer scroll, modelo 3D si existe) -->
     <section class="studio" id="studio" aria-labelledby="studio-title">
       <div class="studio__sticky">
         <div class="studio__head container">
@@ -51,19 +52,16 @@
           <h2 id="studio-title" data-i18n="home.studio.title">Los más vendidos, bajo la luz</h2>
         </div>
         <div class="studio__set" id="studio-set">
-          <div class="studio__cove" aria-hidden="true"></div>
-          <div class="softbox softbox--l" aria-hidden="true"><span></span></div>
-          <div class="softbox softbox--r" aria-hidden="true"><span></span></div>
-          <div class="beam beam--l" aria-hidden="true"></div>
-          <div class="beam beam--r" aria-hidden="true"></div>
+          <div class="night__sky" aria-hidden="true"></div>
+          <div class="night__lamp" aria-hidden="true"></div>
+          <div class="night__beam" aria-hidden="true"></div>
+          <div class="night__halo" aria-hidden="true"></div>
+          <div class="night__floor" aria-hidden="true"></div>
           <div class="studio__product" id="studio-product">
             <div class="studio__spin" id="studio-spin"></div>
-            <div class="studio__reflection" id="studio-reflection" aria-hidden="true"></div>
           </div>
-          <div class="studio__pedestal" aria-hidden="true"></div>
-          <div class="studio__sweep" aria-hidden="true"></div>
         </div>
-        <div class="studio__info glass" id="studio-info" aria-live="polite" data-qa-host></div>
+        <div class="studio__info" id="studio-info" aria-live="polite" data-qa-host></div>
         <div class="studio__progress" aria-hidden="true"><span id="studio-bar"></span></div>
       </div>
     </section>

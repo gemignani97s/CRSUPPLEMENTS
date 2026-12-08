@@ -32,6 +32,12 @@ query($handle:String!,$first:Int!,$after:String,$sortKey:ProductCollectionSortKe
     products(first:$first, after:$after, sortKey:$sortKey, reverse:$reverse) {
       pageInfo { hasNextPage endCursor } nodes { ...Card } } } }`;
 
+// Los más vendidos (para el escenario de la home), con su modelo 3D si existe.
+export const BEST_SELLERS = `${CARD}
+query($q:String!,$first:Int!) ${CTX} {
+  products(query:$q, first:$first, sortKey:BEST_SELLING) { nodes { ...Card
+    media(first:10) { nodes { mediaContentType ... on Model3d { sources { url format mimeType } } } } } } }`;
+
 export const COLLECTIONS = `query($first:Int!) ${CTX} {
   collections(first:$first) { nodes { id handle title image { url(transform:{maxWidth:600}) } } } }`;
 
