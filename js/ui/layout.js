@@ -72,7 +72,7 @@ export function renderLayout() {
     </div>`).join("");
   // Tarjeta de marca: logo oficial si está en CONFIG.brands[].logo; si no, se rellena con la foto de su producto más vendido.
   const brandTile = (b) => `<a class="brand-tile" href="${brandHref(b.name)}" data-brand="${esc(brandSlug(b.name))}">
-      <span class="brand-tile__img${b.logo ? " has-logo" : ""}">${b.logo ? `<img src="${esc(b.logo)}" alt="" loading="lazy">` : ""}</span>
+      <span class="brand-tile__img${b.logo ? " has-logo" : ""}">${b.logo ? `<img src="${esc(b.logo)}" alt="" loading="lazy" decoding="async" width="320" height="320">` : ""}</span>
       <span class="brand-tile__name">${esc(b.name)}</span></a>`;
   const brandGroup = (g) => featuredBrands().filter((b) => b.group === g).map(brandTile).join("");
 
@@ -160,7 +160,7 @@ export function renderLayout() {
         <details class="acc"><summary>${esc(t("nav.products"))}${ICON.chev}</summary>
           <div class="acc__body">${mobileProducts}<a href="catalogo.html">${esc(t("nav.ctaCatalog"))}</a></div></details>
         <details class="acc"><summary>${esc(t("nav.brands"))}${ICON.chev}</summary>
-          <div class="acc__body acc__body--brands"><div class="brand-tiles">${featuredBrands().map(brandTile).join("")}</div>
+          <div class="acc__body acc__body--brands"><div class="brand-tiles"><p class="acc__title">${esc(t("brands.group.supplements"))}</p>${brandGroup("supplements")}<p class="acc__title">${esc(t("brands.group.apparel"))}</p>${brandGroup("apparel")}</div>
             <a href="marcas.html">${esc(t("nav.allBrands"))} →</a></div></details>
         <a href="${linkHref(DEALS)}"${cur(isDeals)}>${esc(t("nav.deals"))}</a>
         <a href="recompensas.html"${cur(page === "rewards")}>${ICON.star}<span>${esc(t("nav.rewards"))}</span></a>

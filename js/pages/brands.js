@@ -30,7 +30,7 @@ export async function init() {
           <h2 class="az-letter">${l}</h2>
           <div class="brand-grid">${byLetter.get(l).map((b) => `
             <a class="brand-card glass" href="catalogo.html?brand=${encodeURIComponent(b.slug)}">
-              <span class="brand-card__media">${b.image ? `<img loading="lazy" src="${esc(b.image)}" alt="">` : ""}</span>
+              <span class="brand-card__media${b.logo ? " has-logo" : ""}">${b.logo || b.image ? `<img loading="lazy" src="${esc(b.logo || b.image)}" alt="">` : ""}</span>
               <span class="brand-card__name">${esc(b.name)}</span>
               <span class="brand-card__count">${esc(t("brands.count", { n: b.count }))}</span>
             </a>`).join("")}</div>

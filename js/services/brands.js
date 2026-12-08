@@ -75,7 +75,7 @@ export async function getBrandList() {
   for (const p of nodes) {
     const name = brandOf(p);
     if (!name) continue;
-    const e = map.get(name) || { name, slug: brandSlug(name), count: 0, group: findBrand(name)?.group || "other", image: null };
+    const e = map.get(name) || { name, slug: brandSlug(name), count: 0, group: findBrand(name)?.group || "other", image: null, logo: findBrand(name)?.logo || null };
     e.count++;
     if (!e.image && p.featuredImage) e.image = p.featuredImage.url;
     map.set(name, e);
