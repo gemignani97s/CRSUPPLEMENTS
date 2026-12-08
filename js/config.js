@@ -25,6 +25,14 @@ export const CONFIG = {
   // Tema por defecto ("dark" o "light"). El cliente puede cambiarlo con el botón del header.
   defaultTheme: "dark",
 
+  // Escenario "Los más vendidos, bajo la luz" (home).
+  // models: modelos 3D (.glb) propios por handle de producto. Si el producto ya tiene un 3D subido en Shopify, se usa ese.
+  // pin: productos que siempre salen primero en el escenario (el resto son los más vendidos). Máximo 3 en total.
+  studio: {
+    models: { "ghost": "/assets/3d/ghost-whey.glb" },
+    pin: ["ghost"],
+  },
+
   // Cuenta de cliente: página de inicio de sesión de Shopify (cuentas de cliente nuevas).
   // Ahí se activan Google/Facebook (Configuración > Cuentas de cliente) y la base para un programa de puntos.
   // Si conectas un dominio propio, cámbialo por https://TU-DOMINIO/account

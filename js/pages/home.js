@@ -2,6 +2,7 @@ import { $, $$, esc, money } from "../utils/format.js";
 import { t } from "../utils/i18n.js";
 import { getCollections, getBestSellers } from "../services/products.js";
 import { mountStudio } from "../ui/studio.js";
+import { CONFIG } from "../config.js";
 import { getCatalogIndex, getBrandList, brandOf } from "../services/brands.js";
 import { productCard } from "../ui/productCard.js";
 import { mountExplorer } from "../ui/explorer.js";
@@ -42,7 +43,12 @@ export async function init() {
   getBestSellers('tag:"Suplementos" AND available_for_sale:true', 6)
     .then((list) => list.filter((p) => p.featuredImage).slice(0, 3))
     .catch(() => all.filter((p) => p.availableForSale && p.featuredImage && (p.tags || []).includes("Suplementos")).slice(0, 3))
-    .then((best) => { if (best.length) mountStudio(best); else $("#studio").remove(); });
+    .then((best) => {
+      // los fijados en CONFIG.studio.pin van primero
+      const pinned = (CONFIG.studio?.pin || []).map((h) => all.find((p) => p.handle === h)).filter((p) => p && p.featuredImage);
+      const list = [...pinned, ...best.filter((p) => !pinned.some((x) => x.handle === p.handle))].slice(0, 3);
+      if (list.length) mountStudio(list); else $("#studio").remove();
+    });
 
   // ---------- Marcas ----------
   getBrandList().then((list) => {

@@ -6,6 +6,7 @@
 import { $, $$, esc, money } from "../utils/format.js";
 import { t } from "../utils/i18n.js";
 import { brandOf } from "../services/brands.js";
+import { CONFIG } from "../config.js";
 
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -17,6 +18,8 @@ const ease = (x) => x * x * (3 - 2 * x);
 
 // Primer modelo 3D (GLB) del producto, si existe.
 export const modelOf = (p) => {
+  const own = CONFIG.studio?.models?.[p.handle];
+  if (own) return own;
   const m = (p.media?.nodes || []).find((n) => n.mediaContentType === "MODEL_3D");
   const s = m && (m.sources.find((x) => x.format === "glb") || m.sources[0]);
   return s ? s.url : "";
@@ -36,8 +39,8 @@ export function mountStudio(items) {
     return `<div class="studio__item${i ? "" : " is-on"}${glb ? " is-3d" : ""}" data-i="${i}">
       ${glb
         ? `<model-viewer src="${esc(glb)}" poster="${esc(img)}" alt="${alt}" environment-image="neutral"
-             shadow-intensity="1" shadow-softness=".9" exposure=".2" camera-orbit="-30deg 80deg auto"
-             field-of-view="28deg" interaction-prompt="none" disable-zoom disable-pan loading="${i ? "lazy" : "eager"}"
+             shadow-intensity="1" shadow-softness=".9" exposure=".2" camera-orbit="-38deg 80deg auto"
+             field-of-view="21deg" interaction-prompt="none" disable-zoom disable-pan loading="${i ? "lazy" : "eager"}"
              tone-mapping="neutral"></model-viewer>`
         : `<img class="studio__img" src="${esc(img)}" alt="${alt}" decoding="async" loading="lazy">`}
     </div>`;
@@ -73,7 +76,8 @@ export function mountStudio(items) {
     const mv = $(".studio__item.is-on model-viewer", stage);
     if (mv) {
       mv.exposure = 0.15 + on * 1.05;
-      mv.cameraOrbit = `${(-50 + local * 280 + mx * 30).toFixed(1)}deg ${(80 - my * 10).toFixed(1)}deg auto`;
+      // giro suave de frente (-38° a 38°) para que no se vea la unión de la etiqueta en los costados
+      mv.cameraOrbit = `${(-38 + local * 76 + mx * 20).toFixed(1)}deg ${(80 - my * 10).toFixed(1)}deg auto`;
     }
   }
 
