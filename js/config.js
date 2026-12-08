@@ -25,11 +25,19 @@ export const CONFIG = {
   // Tema por defecto ("dark" o "light"). El cliente puede cambiarlo con el botón del header.
   defaultTheme: "dark",
 
+  // Novedades (home): si en Shopify existe una colección con este handle, se muestran sus productos en el orden
+  // que tengan ahí (para elegirlos a mano). Si no existe o está vacía, se muestran los productos creados más recientemente.
+  newArrivalsCollection: "novedades",
+
   // Escenario "Los más vendidos, bajo la luz" (home).
   // models: modelos 3D (.glb) propios por handle de producto. Si el producto ya tiene un 3D subido en Shopify, se usa ese.
   // pin: productos que siempre salen primero en el escenario (el resto son los más vendidos). Máximo 3 en total.
   studio: {
-    models: { "ghost": "/assets/3d/ghost-whey.glb" },
+    models: {
+      "ghost": "/assets/3d/ghost-whey.glb",
+      "ghostr-energy-zero-sugar": "/assets/3d/ghost-energy.glb",
+      "premium-whey-usn-lab": "/assets/3d/usn-premium-whey.glb",
+    },
     pin: ["ghost"],
   },
 

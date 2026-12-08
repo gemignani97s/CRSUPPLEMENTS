@@ -1,6 +1,6 @@
 import { $, $$, esc, money } from "../utils/format.js";
 import { t } from "../utils/i18n.js";
-import { getCollections, getBestSellers } from "../services/products.js";
+import { getCollections, getBestSellers, getProducts } from "../services/products.js";
 import { mountStudio } from "../ui/studio.js";
 import { CONFIG } from "../config.js";
 import { getCatalogIndex, getBrandList, brandOf } from "../services/brands.js";
@@ -23,8 +23,12 @@ export async function init() {
       <span class="cat__img">${c.image ? `<img src="${esc(c.image.url)}" alt="" loading="eager" decoding="async">` : ""}</span>
       <span class="cat__name">${esc(c.title)}</span></a>`).join("");
 
-  const fresh = [...all].filter((p) => p.featuredImage && p.availableForSale)
-    .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+  // Novedades: colección de Shopify elegida a mano (CONFIG.newArrivalsCollection) o, si no hay, lo más reciente.
+  const picked = CONFIG.newArrivalsCollection
+    ? await getProducts({ collection: CONFIG.newArrivalsCollection }).then((r) => r.nodes || []).catch(() => [])
+    : [];
+  const fresh = (picked.length ? picked : [...all].sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")))
+    .filter((p) => p.featuredImage && p.availableForSale);
 
   // ---------- Hero ----------
   const brands = new Set(all.map(brandOf).filter(Boolean));
