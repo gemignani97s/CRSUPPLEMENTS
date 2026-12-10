@@ -587,3 +587,21 @@ a.account-panel__perk:hover { background: var(--ctl-bg-hover); }
   .site-footer .footer__grid { grid-template-columns: 1fr 1fr; }
   .footer__brand { grid-column: 1 / -1; }
 }
+
+/* ============ Botón flotante de Recompensas ============ */
+.rw-fab {
+  position: fixed; left: max(1rem, env(safe-area-inset-left, 0px)); bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); z-index: 28;
+  display: inline-flex; align-items: center; gap: .45rem; height: 46px; padding: 0 1.05rem 0 .85rem; border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, #f7d774, #e0a92a 55%, #c98d14); color: #111; font-size: .9375rem; font-weight: var(--fw-semibold);
+  border: 1px solid rgb(255 255 255 / .45); box-shadow: 0 10px 28px -10px rgb(201 141 20 / .75), inset 0 1px 0 rgb(255 255 255 / .55);
+  animation: rw-fab-in .5s var(--ease) .4s both; transition: padding .3s var(--ease), gap .3s var(--ease), transform .2s var(--ease), box-shadow .2s;
+}
+.rw-fab svg { flex: none; width: 20px; height: 20px; fill: #111; stroke: #111; }
+.rw-fab__label { max-width: 12rem; overflow: hidden; white-space: nowrap; transition: max-width .3s var(--ease), opacity .2s; }
+.rw-fab:hover { transform: translateY(-2px); box-shadow: 0 14px 32px -10px rgb(201 141 20 / .9), inset 0 1px 0 rgb(255 255 255 / .55); }
+.rw-fab:focus-visible { outline-color: #111; }
+.rw-fab.is-mini:not(:hover):not(:focus-visible) { gap: 0; padding: 0 .8rem; }
+.rw-fab.is-mini:not(:hover):not(:focus-visible) .rw-fab__label { max-width: 0; opacity: 0; }
+@keyframes rw-fab-in { from { opacity: 0; transform: translateY(20px) scale(.9); } }
+@media (max-width: 699px) { .rw-fab { height: 42px; font-size: .875rem; } }
+@media print { .rw-fab { display: none; } }

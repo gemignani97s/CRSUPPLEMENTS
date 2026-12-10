@@ -137,11 +137,10 @@ export function renderLayout() {
         aria-controls="mobile-menu" aria-label="${esc(t("nav.menu"))}">${ICON.menu}</button>
       <nav class="nav" aria-label="${esc(t("nav.aria"))}">
         <a href="./"${cur(page === "home")}>${esc(t("nav.home"))}</a>
+        <a href="nosotros.html"${cur(page === "about")}>${esc(t("nav.about"))}</a>
         ${trigger("mega-products", "nav.products", page === "catalog" && !isDeals && !params.get("brand"))}
         ${trigger("mega-brands", "nav.brands", page === "brands" || !!params.get("brand"))}
         <a href="${linkHref(DEALS)}"${cur(isDeals)}>${esc(t("nav.deals"))}</a>
-        <a class="nav__rewards" href="recompensas.html"${cur(page === "rewards")}>${ICON.star}${esc(t("nav.rewards"))}</a>
-        <a href="nosotros.html"${cur(page === "about")}>${esc(t("nav.about"))}</a>
       </nav>
       <a class="logo" href="./" aria-label="${esc(CONFIG.brand)}">${CONFIG.logo
         ? `<img src="${esc(CONFIG.logo)}" alt="${esc(CONFIG.brand)}" height="36" decoding="async">` : esc(CONFIG.brand)}</a>
@@ -164,6 +163,7 @@ export function renderLayout() {
       ${searchForm("search--mobile")}
       <nav class="mobile-nav" aria-label="${esc(t("nav.aria"))}">
         <a href="./"${cur(page === "home")}>${esc(t("nav.home"))}</a>
+        <a href="nosotros.html"${cur(page === "about")}>${esc(t("nav.about"))}</a>
         <details class="acc"><summary>${esc(t("nav.products"))}${ICON.chev}</summary>
           <div class="acc__body">${mobileProducts}<a href="catalogo.html">${esc(t("nav.ctaCatalog"))}</a></div></details>
         <details class="acc"><summary>${esc(t("nav.brands"))}${ICON.chev}</summary>
@@ -171,7 +171,6 @@ export function renderLayout() {
             <a href="marcas.html">${esc(t("nav.allBrands"))} →</a></div></details>
         <a href="${linkHref(DEALS)}"${cur(isDeals)}>${esc(t("nav.deals"))}</a>
         <a href="recompensas.html"${cur(page === "rewards")}>${ICON.star}<span>${esc(t("nav.rewards"))}</span></a>
-        <a href="nosotros.html"${cur(page === "about")}>${esc(t("nav.about"))}</a>
         <a href="cuenta.html"${cur(page === "account")}>${ICON.user}<span>${esc(t(signedIn ? "acct.mine" : "account.signInShort"))}</span></a>
       </nav>
       <div class="mobile-menu__foot">
@@ -191,6 +190,21 @@ export function renderLayout() {
         <a href="nosotros.html">${esc(t("footer.about"))}</a><a href="recompensas.html">${esc(t("nav.rewards"))}</a><a href="cuenta.html">${esc(t("acct.mine"))}</a></nav>
     </div>
     <div class="container footer__legal">${esc(t("footer.rights"))}</div>`;
+  // Botón flotante de Recompensas (dorado). Se encoge a solo la estrella al bajar y se abre al subir o al pasar el cursor.
+  if (page !== "rewards" && CONFIG.rewards?.enabled !== false) {
+    document.body.insertAdjacentHTML("beforeend",
+      `<a class="rw-fab" href="recompensas.html" aria-label="${esc(t("nav.rewards"))}">${ICON.star}<span class="rw-fab__label">${esc(t("nav.rewards"))}</span></a>`);
+    const fab = document.body.lastElementChild;
+    let lastY = scrollY, fabQ = false;
+    addEventListener("scroll", () => {
+      if (fabQ) return; fabQ = true;
+      requestAnimationFrame(() => {
+        fabQ = false;
+        const y = scrollY;
+        if (Math.abs(y - lastY) > 8) { fab.classList.toggle("is-mini", y > 240 && y > lastY); lastY = y; }
+      });
+    }, { passive: true });
+  }
   applyI18n();
   initCartDrawer();
   initSearch($("#site-header"));
