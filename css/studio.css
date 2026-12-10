@@ -90,9 +90,11 @@
 .studio.is-static .night__beam::after { animation: none; }
 
 @media (max-width: 699px) {
-  .studio__product { bottom: 24%; }
-  .night__halo { bottom: 22%; }
-  .night__floor { bottom: 20%; }
+  /* celular: producto más chico y más arriba, centrado en el charco de luz y por encima de la tarjeta de info */
+  .studio__product, .studio.has-3d .studio__product { width: min(36vh, 260px, 66vw); bottom: 31%; }
+  .night__beam { height: 74%; width: 96vw; }
+  .night__halo { width: min(44vh, 330px, 86vw); bottom: 29%; }
+  .night__floor { width: min(46vh, 340px, 88vw); bottom: 28.5%; }
   .studio__info { left: 1rem; right: 1rem; width: auto; bottom: 4%; }
   .studio__progress { bottom: 1.5%; }
 }
