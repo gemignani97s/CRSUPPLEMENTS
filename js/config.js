@@ -69,6 +69,24 @@ export const CONFIG = {
     birthdayBonus: 200,   // puntos en su cumpleaños
   },
 
+  // ---------- Página "Sobre nosotros" (nosotros.html) ----------
+  // photos: fotos propias (Bel Cast, tienda, equipo). Ponlas en assets/img/nosotros/ y escribe aquí sus rutas.
+  //   Mientras esté vacío, se usan fotos de productos de las marcas de la tienda.
+  // stats: cifras del negocio.
+  about: {
+    photos: [],
+    stats: [
+      { value: 1000, suffix: "+", label: { es: "Clientes satisfechos", en: "Happy customers" } },
+      { value: 5, suffix: "+", label: { es: "Años de experiencia", en: "Years of experience" } },
+    ],
+    // Marcas destacadas en el texto de "Nuestras marcas".
+    highlightBrands: ["YoungLA", "RGMNT", "DFYNE", "Dymatize", "Nutrex", "NOW"],
+  },
+
+  // Fotos de las tarjetas "Ver todo el catálogo" y "Ver todas las marcas" del menú.
+  // Vacío = se usan fotos de productos (catálogo) y los logos de las marcas. Puedes poner una ruta local, p. ej. "assets/img/menu-catalogo.jpg".
+  menuImages: { catalog: "", brands: "" },
+
   // ---------- Menú "Productos" ----------
   // Cada enlace filtra el catálogo por etiqueta (tags) o colección de Shopify.
   // Varias etiquetas = el producto debe tenerlas todas (p. ej. Hombres + Joggers).
@@ -115,13 +133,13 @@ export const CONFIG = {
     // Ropa
     { name: "Breathe Divinity", group: "apparel", aliases: ["BreatheDivinity", "BreatheDivinty"], featured: true, logo: "assets/img/brands/breathe-divinity.webp" },
     { name: "Controlled Insanity", group: "apparel", featured: true, logo: "assets/img/brands/controlled-insanity.webp" },
+    // Darc Sport usa el logo que antes se llamaba "Wolves Club" (misma imagen). Los alias agrupan aquí productos viejos.
+    { name: "Darc Sport", group: "apparel", aliases: ["DarcSport", "Wolves Club", "Wolves"], featured: true, logo: "assets/img/brands/wolves-club.webp" },
     { name: "DFYNE", group: "apparel", featured: true, logo: "assets/img/brands/dfyne.webp" },
     { name: "Gymshark", group: "apparel", featured: true, logo: "assets/img/brands/gymshark.webp" },
     { name: "RGMNT", group: "apparel", featured: true, logo: "assets/img/brands/rgmnt.webp" },
-    { name: "Wolves Club", group: "apparel", aliases: ["Wolves"], featured: true, logo: "assets/img/brands/wolves-club.webp" },
     { name: "Yeoreo", group: "apparel", featured: true, logo: "assets/img/brands/yeoreo.webp" },
     { name: "YoungLA", group: "apparel", aliases: ["Youngla", "YLA"], featured: true, logo: "assets/img/brands/youngla.webp" },
-    { name: "DarcSport", group: "apparel", aliases: ["Darc Sport"] },
     { name: "Civil Regime", group: "apparel", aliases: ["Civilregime"] },
     // Suplementos
     { name: "ALLMAX", group: "supplements", aliases: ["ALL MAX"], featured: true, logo: "assets/img/brands/all-max.webp" },

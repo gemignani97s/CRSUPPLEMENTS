@@ -76,10 +76,17 @@ export function renderLayout() {
       <span class="brand-tile__name">${esc(b.name)}</span></a>`;
   const brandGroup = (g) => featuredBrands().filter((b) => b.group === g).map(brandTile).join("");
 
+  // Foto de las tarjetas "Ver todo el catálogo" / "Ver todas las marcas": la de CONFIG.menuImages si existe;
+  // si no, un collage de productos (catálogo, se llena al abrir el menú) o de logos de marcas.
+  const ctaOwn = (k) => CONFIG.menuImages?.[k] ? `<img class="mega__cta-own" src="${esc(CONFIG.menuImages[k])}" alt="" loading="lazy" decoding="async">` : "";
+  const ctaLogos = featuredBrands().filter((b) => b.logo).slice(0, 9)
+    .map((b) => `<img src="${esc(b.logo)}" alt="" loading="lazy" decoding="async" width="120" height="120">`).join("");
+
   const megaProducts = `
     <div class="mega glass" id="mega-products" hidden>
       <div class="mega__cols">${productCols}</div>
-      <a class="mega__cta" href="catalogo.html">
+      <a class="mega__cta mega__cta--media" href="catalogo.html">
+        <span class="mega__cta-media mega__cta-media--catalog" aria-hidden="true">${ctaOwn("catalog") || [0, 1, 2, 3].map(() => "<span></span>").join("")}</span>
         <span class="mega__cta-k">${esc(t("nav.catalog"))}</span>
         <strong>${esc(t("nav.ctaCatalog"))}</strong>${ICON.arrow}</a>
     </div>`;
@@ -89,7 +96,8 @@ export function renderLayout() {
         <div class="mega__col"><p class="mega__title">${esc(t("brands.group.supplements"))}</p><div class="brand-tiles">${brandGroup("supplements")}</div></div>
         <div class="mega__col"><p class="mega__title">${esc(t("brands.group.apparel"))}</p><div class="brand-tiles">${brandGroup("apparel")}</div></div>
       </div>
-      <a class="mega__cta" href="marcas.html">
+      <a class="mega__cta mega__cta--media" href="marcas.html">
+        <span class="mega__cta-media mega__cta-media--brands" aria-hidden="true">${ctaOwn("brands") || ctaLogos}</span>
         <span class="mega__cta-k">${esc(t("nav.brands"))}</span>
         <strong>${esc(t("nav.allBrands"))}</strong>${ICON.arrow}</a>
     </div>`;
@@ -106,9 +114,7 @@ export function renderLayout() {
 
   // Con la Customer Account API configurada, la sesión vive en esta web; si no, se usa la cuenta alojada de Shopify.
   const signedIn = authEnabled() && isSignedIn();
-  const signInCta = authEnabled()
-    ? `<button class="btn btn--primary btn--block" type="button" data-signin>${esc(t("account.signIn"))}</button>`
-    : `<a class="btn btn--primary btn--block" href="${esc(CONFIG.accountUrl)}" rel="noopener">${esc(t("account.signIn"))}</a>`;
+  const signInCta = `<button class="btn btn--primary btn--block" type="button" data-signin>${esc(t("account.signIn"))}</button>`;
   const accountPanel = signedIn ? `
     <div class="account-panel glass" id="account-panel" hidden>
       <p class="account-panel__title">${esc(greetingName() ? t("acct.hello", { name: greetingName() }) : t("acct.helloAnon"))}</p>
@@ -135,6 +141,7 @@ export function renderLayout() {
         ${trigger("mega-brands", "nav.brands", page === "brands" || !!params.get("brand"))}
         <a href="${linkHref(DEALS)}"${cur(isDeals)}>${esc(t("nav.deals"))}</a>
         <a class="nav__rewards" href="recompensas.html"${cur(page === "rewards")}>${ICON.star}${esc(t("nav.rewards"))}</a>
+        <a href="nosotros.html"${cur(page === "about")}>${esc(t("nav.about"))}</a>
       </nav>
       <a class="logo" href="./" aria-label="${esc(CONFIG.brand)}">${CONFIG.logo
         ? `<img src="${esc(CONFIG.logo)}" alt="${esc(CONFIG.brand)}" height="36" decoding="async">` : esc(CONFIG.brand)}</a>
@@ -164,6 +171,7 @@ export function renderLayout() {
             <a href="marcas.html">${esc(t("nav.allBrands"))} →</a></div></details>
         <a href="${linkHref(DEALS)}"${cur(isDeals)}>${esc(t("nav.deals"))}</a>
         <a href="recompensas.html"${cur(page === "rewards")}>${ICON.star}<span>${esc(t("nav.rewards"))}</span></a>
+        <a href="nosotros.html"${cur(page === "about")}>${esc(t("nav.about"))}</a>
         <a href="cuenta.html"${cur(page === "account")}>${ICON.user}<span>${esc(t(signedIn ? "acct.mine" : "account.signInShort"))}</span></a>
       </nav>
       <div class="mobile-menu__foot">
@@ -171,7 +179,18 @@ export function renderLayout() {
         <div>${localeControls()}</div>
       </div>
     </div>`;
-  $("#site-footer").innerHTML = `<div class="container">${esc(t("footer.rights"))}</div>`;
+  $("#site-footer").innerHTML = `
+    <div class="container footer__grid">
+      <div class="footer__brand">
+        <a class="logo" href="./" aria-label="${esc(CONFIG.brand)}">${CONFIG.logo ? `<img src="${esc(CONFIG.logo)}" alt="${esc(CONFIG.brand)}" height="32" loading="lazy" decoding="async">` : esc(CONFIG.brand)}</a>
+        <p>${esc(t("footer.tagline"))}</p>
+      </div>
+      <nav class="footer__col" aria-label="${esc(t("footer.shop"))}"><p class="footer__title">${esc(t("footer.shop"))}</p>
+        <a href="catalogo.html">${esc(t("nav.ctaCatalog"))}</a><a href="marcas.html">${esc(t("nav.brands"))}</a><a href="${linkHref(DEALS)}">${esc(t("nav.deals"))}</a></nav>
+      <nav class="footer__col" aria-label="${esc(CONFIG.brand)}"><p class="footer__title">${esc(CONFIG.brand)}</p>
+        <a href="nosotros.html">${esc(t("footer.about"))}</a><a href="recompensas.html">${esc(t("nav.rewards"))}</a><a href="cuenta.html">${esc(t("acct.mine"))}</a></nav>
+    </div>
+    <div class="container footer__legal">${esc(t("footer.rights"))}</div>`;
   applyI18n();
   initCartDrawer();
   initSearch($("#site-header"));
@@ -180,6 +199,10 @@ export function renderLayout() {
   let brandImgs = null;
   const loadBrandImages = () => brandImgs ||= getBrandList().then((list) => {
     const img = new Map(list.map((b) => [b.slug, b.image]));
+    const pics = list.filter((b) => b.image).sort((a, b) => b.count - a.count).map((b) => b.image);
+    $$(".mega__cta-media--catalog > span:empty").forEach((el, i) => {
+      if (pics[i]) el.innerHTML = `<img src="${esc(pics[i] + (pics[i].includes("?") ? "&" : "?") + "width=240")}" alt="" loading="lazy" decoding="async">`;
+    });
     $$(".brand-tile__img:not(.has-logo)").forEach((el) => {
       const src = img.get(el.parentElement.dataset.brand);
       if (src && !el.firstChild) el.innerHTML = `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">`;
@@ -194,12 +217,13 @@ export function renderLayout() {
   const megas = $$("[data-mega]", header);
   const brandsBtn = $('[data-mega="mega-brands"]', header);
   brandsBtn.addEventListener("pointerenter", loadBrandImages);
+  $('[data-mega="mega-products"]', header).addEventListener("pointerenter", loadBrandImages);
   brandsBtn.addEventListener("focus", loadBrandImages);
   $$(".mobile-nav .acc", header).forEach((d) => d.addEventListener("toggle", () => d.open && loadBrandImages()));
 
   const setMenu = (open) => { menu.hidden = !open; toggle.setAttribute("aria-expanded", String(open)); toggle.innerHTML = open ? ICON.close : ICON.menu; };
   const setPanel = (name, open) => { const [p, b] = panels[name]; p.hidden = !open; b.setAttribute("aria-expanded", String(open)); };
-  const setMega = (id) => (id === "mega-brands" && loadBrandImages(), megas).forEach((b) => {
+  const setMega = (id) => (id && loadBrandImages(), megas).forEach((b) => {
     const on = b.dataset.mega === id;
     $("#" + b.dataset.mega).hidden = !on;
     b.setAttribute("aria-expanded", String(on));
