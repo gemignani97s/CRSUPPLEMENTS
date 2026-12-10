@@ -76,5 +76,7 @@ export const CART_UPDATE = `${CART} mutation($cartId:ID!,$lines:[CartLineUpdateI
 export const CART_BUYER = `${CART} mutation($cartId:ID!,$countryCode:CountryCode!) {
   cartBuyerIdentityUpdate(cartId:$cartId, buyerIdentity:{countryCode:$countryCode}) {
     cart { ...CartF } userErrors { message } } }`;
+export const CART_BUYER_CUSTOMER = `${CART} mutation($cartId:ID!,$countryCode:CountryCode!,$token:String!) {
+  cartBuyerIdentityUpdate(cartId:$cartId, buyerIdentity:{countryCode:$countryCode, customerAccessToken:$token}) { cart { ...CartF } userErrors { message } } }`;
 export const CART_REMOVE = `${CART} mutation($cartId:ID!,$lineIds:[ID!]!) {
   cartLinesRemove(cartId:$cartId, lineIds:$lineIds) { cart { ...CartF } userErrors { message } } }`;

@@ -54,11 +54,11 @@ export const CONFIG = {
   // y pega aquí el "ID de cliente". Vacío = el botón de cuenta abre la cuenta alojada de Shopify (accountUrl).
   customerAccount: { clientId: "c1fa715c-44af-42de-afcb-2178cbf34907" },
 
-  // Dónde leer el saldo de puntos (ver js/services/loyalty.js). "none" mientras no haya app de lealtad instalada.
-  loyalty: { provider: "none", metafield: { namespace: "loyalty", key: "points" } },
+  // Saldo de puntos: "metafield" = programa propio CR Rewards activo (ver js/services/loyalty.js y netlify/functions). "none" = solo estimados.
+  loyalty: { provider: "metafield", metafield: { namespace: "loyalty", key: "points" }, redeemUrl: "/api/rewards/redeem" },
 
   // ---------- Programa de recompensas (puntos por compra) ----------
-  // VALORES DE EJEMPLO: ajústalos a tu negocio y pon LOS MISMOS en tu app de lealtad de Shopify.
+  // Si cambias estas reglas, cambia también RULES en netlify/lib/shopify.mjs (o sus variables de entorno en Netlify).
   // Con estos: 1 punto por cada $10 gastados; 100 puntos = $50 de descuento (equivale a 5% de regreso).
   rewards: {
     enabled: true,

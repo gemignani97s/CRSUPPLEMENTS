@@ -33,7 +33,7 @@ const random = (n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n)));
 
 // Manda al cliente a la pantalla de Shopify. "back" = a dónde volver después (misma web).
 export async function signIn(back = location.pathname + location.search) {
-  if (!authEnabled()) { location.href = CONFIG.accountUrl; return; }
+  if (!authEnabled()) { location.href = "cuenta.html"; return; }
   const cfg = await discover();
   const verifier = random(48), state = random(16), nonce = random(16);
   const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));

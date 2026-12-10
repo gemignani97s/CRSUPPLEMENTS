@@ -2,6 +2,7 @@ import { $, esc, money } from "../utils/format.js";
 import { t, currency } from "../utils/i18n.js";
 import { CONFIG } from "../config.js";
 import { rules, pointsFor, valueOf, rewardsOn } from "../services/rewards.js";
+import { signIn } from "../services/customerAuth.js";
 
 const ICON = {
   user: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>`,
@@ -23,7 +24,7 @@ export function init() {
       <h1>${esc(t("rewards.title"))} <span class="grad">${esc(t("rewards.titleB", { pct }))}</span></h1>
       <p class="lead">${esc(t("rewards.lead", { per: m(per), pts: rules.redeemPoints, val: m(rules.redeemValue) }))}</p>
       <div class="hero__ctas">
-        <a class="btn btn--primary btn--lg" href="${esc(CONFIG.accountUrl)}" rel="noopener">${esc(t("rewards.join"))}</a>
+        <button class="btn btn--primary btn--lg" type="button" data-signin>${esc(t("rewards.join"))}</button>
         <a class="btn btn--glass btn--lg" href="cuenta.html">${esc(t("rewards.signIn"))}</a>
       </div>
       ${rules.signupBonus ? `<p class="rw-bonus">🎁 ${esc(t("rewards.signupBonus", { n: rules.signupBonus }))}</p>` : ""}
@@ -73,4 +74,5 @@ export function init() {
     $("#rw-value").textContent = t("rewards.worth", { v: m(valueOf(p)) });
   };
   r.addEventListener("input", paint); paint();
+  box.querySelectorAll("[data-signin]").forEach((b) => b.addEventListener("click", () => signIn("cuenta.html")));
 }

@@ -3,6 +3,7 @@ import * as Q from "../api/queries.js";
 import { emit } from "../utils/hooks.js";
 import { store } from "../utils/storage.js";
 import { country } from "../utils/i18n.js";
+import { isSignedIn, customerQuery, session } from "./customerAuth.js";
 
 const KEY = "cartId";
 let cart = null;
@@ -54,8 +55,17 @@ export async function removeLine(id) {
   emit("cart:remove", { id });
 }
 
-export function goToCheckout() {
+// Si el cliente inició sesión en "Mi cuenta", el checkout lo reconoce: llena su correo y direcciones y la compra
+// queda ligada a su cuenta (así suma puntos). Si algo falla, se paga igual como invitado.
+export async function goToCheckout() {
   if (!cart) return;
   emit("checkout:start", { cart });
+  try {
+    if (isSignedIn()) {
+      await customerQuery("{ customer { id } }"); // renueva el token si venció
+      const token = session()?.access;
+      if (token) apply((await shopify(Q.CART_BUYER_CUSTOMER, { cartId: cart.id, countryCode: country, token })).cartBuyerIdentityUpdate);
+    }
+  } catch (e) { console.warn("checkout sin sesión:", e); }
   location.href = cart.checkoutUrl;
 }

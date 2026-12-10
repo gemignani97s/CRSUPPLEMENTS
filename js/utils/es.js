@@ -281,6 +281,7 @@ export default {
   "acct.mv.expired": "Puntos vencidos",
   "acct.mv.adjust": "Ajuste",
   "acct.mv.refund": "Reembolso",
+  "acct.mv.refundOf": "Reembolso {n}",
   // Sobre nosotros
   "nav.about": "Nosotros",
   "footer.about": "Sobre nosotros",
