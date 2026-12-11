@@ -38,21 +38,27 @@ export function mountStudio(items) {
     const alt = esc(p.featuredImage.altText || p.title);
     return `<div class="studio__item${i ? "" : " is-on"}${glb ? " is-3d" : ""}" data-i="${i}">
       ${glb
-        ? `<model-viewer src="${esc(glb)}" poster="${esc(img)}" alt="${alt}" environment-image="neutral"
+        ? `<model-viewer src="${esc(glb)}" data-photo="${esc(img)}" alt="${alt}" environment-image="neutral"
              shadow-intensity="1" shadow-softness=".9" exposure=".2" camera-orbit="-38deg 80deg auto"
              field-of-view="21deg" interaction-prompt="none" disable-zoom disable-pan loading="${i ? "lazy" : "eager"}"
-             tone-mapping="neutral"></model-viewer>`
+             tone-mapping="neutral"><div slot="progress-bar"></div><div slot="poster"></div></model-viewer>`
         : `<img class="studio__img" src="${esc(img)}" alt="${alt}" decoding="async" loading="lazy">`}
     </div>`;
   }).join("");
-  if (items.some(modelOf)) loadModelViewer().catch(() => {
-    // sin el visor 3D se usa la foto
-    $$(".studio__item.is-3d", stage).forEach((el) => {
-      const mv = $("model-viewer", el);
-      el.classList.remove("is-3d");
-      el.innerHTML = `<img class="studio__img" src="${mv.getAttribute("poster")}" alt="${mv.getAttribute("alt")}">`;
-    });
+  // Sin barra de carga ni foto de espera: el modelo aparece con un fundido cuando ya está listo.
+  // Si el visor 3D o el modelo fallan, se usa la foto.
+  const usePhoto = (el) => {
+    const mv = $("model-viewer", el); if (!mv) return;
+    el.classList.remove("is-3d");
+    el.innerHTML = `<img class="studio__img" src="${esc(mv.dataset.photo)}" alt="${esc(mv.getAttribute("alt"))}">`;
+    if (el.classList.contains("is-on")) sec.classList.remove("has-3d");
+  };
+  $$(".studio__item.is-3d", stage).forEach((el) => {
+    const mv = $("model-viewer", el);
+    mv.addEventListener("load", () => el.classList.add("is-ready"), { once: true });
+    mv.addEventListener("error", () => usePhoto(el), { once: true });
   });
+  if (items.some(modelOf)) loadModelViewer().catch(() => $$(".studio__item.is-3d", stage).forEach(usePhoto));
 
   let shown = -1, ticking = false, mx = 0, my = 0;
   function caption(i) {
