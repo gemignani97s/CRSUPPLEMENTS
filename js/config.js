@@ -1,7 +1,7 @@
 export const CONFIG = {
   brand: "CR Supplements",
   // Puedes cambiarlo por una ruta local (p. ej. "assets/img/logo.png"); si usas un dominio externo, debe estar en img-src del CSP.
-  logo: "https://assets.zyrosite.com/cdn-cgi/image/format=auto,w=375,fit=crop/yi6qI1tlrr4eu9xp/mesa-de-trabajo-11-4x-8-4s4AZrwMWMpXUcbo.png",
+  logo: "img/logo.png",
   shop: "8k2p6g-v1.myshopify.com",       // sin https:// ni "/" final
   token: "f009f607d1f8152ecd5af0c6001d0e1c", // público: solo lectura y carrito
   apiVersion: "2025-10",                // revisa la versión estable en shopify.dev
