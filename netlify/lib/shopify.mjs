@@ -96,7 +96,7 @@ export function validWebhook(raw, hmac) {
 }
 
 // ---------- Suscripciones de webhooks de la app ----------
-export const TOPICS = ["ORDERS_PAID", "REFUNDS_CREATE", "CUSTOMERS_CREATE"];
+export const TOPICS = ["ORDERS_PAID", "REFUNDS_CREATE"];
 export async function ensureWebhooks(baseUrl) {
   const url = `${baseUrl.replace(/\/$/, "")}/api/rewards/webhook`;
   const { webhookSubscriptions } = await adminQuery(`{ webhookSubscriptions(first: 50) { nodes { id topic uri } } }`);
@@ -108,8 +108,9 @@ export async function ensureWebhooks(baseUrl) {
       webhookSubscriptionCreate(topic: $t, webhookSubscription: { uri: $u, format: JSON }) { webhookSubscription { id } userErrors { message } } }`, { t: topic, u: url });
     done.push({ topic, errors: r.webhookSubscriptionCreate.userErrors });
   }
-  // Quita suscripciones viejas que apunten a otra URL (por ejemplo, si cambias de dominio).
-  for (const w of have) if (TOPICS.includes(w.topic) && w.uri !== url && /\/api\/rewards\/webhook$/.test(w.uri || "")) {
+  // Quita suscripciones viejas: las que apuntan a otra URL (por ejemplo, si cambias de dominio)
+  // y las de temas que ya no se usan (customers/create, ahora el bono llega con la primera compra).
+  for (const w of have) if (/\/api\/rewards\/webhook$/.test(w.uri || "") && (!TOPICS.includes(w.topic) || w.uri !== url)) {
     await adminQuery(`mutation D($id: ID!) { webhookSubscriptionDelete(id: $id) { userErrors { message } } }`, { id: w.id });
   }
   return { url, created: done };

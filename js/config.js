@@ -88,7 +88,7 @@ export const CONFIG = {
     pointsPerUnit: 0.1,   // puntos por cada $1 (0.1 = 1 punto por cada $10)
     redeemPoints: 100,    // cada tantos puntos...
     redeemValue: 50,      // ...valen esta cantidad de descuento
-    signupBonus: 100,     // puntos de regalo al crear la cuenta
+    signupBonus: 100,     // puntos de regalo con la primera compra pagada
     birthdayBonus: 200,   // puntos en su cumpleaños
   },
 

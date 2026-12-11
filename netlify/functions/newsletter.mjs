@@ -8,6 +8,18 @@ import { json, adminQuery } from "../lib/shopify.mjs";
 const EMAIL = /^[^\s@"<>]{1,64}@[^\s@"<>]{1,190}\.[a-z]{2,24}$/i;
 const CONSENT = (now) => ({ marketingState: "SUBSCRIBED", marketingOptInLevel: "SINGLE_OPT_IN", consentUpdatedAt: now });
 
+// Límite de intentos por IP: lo aplica Netlify (config.rateLimit, abajo) y, de respaldo, esta memoria
+// por instancia de la función: máximo 5 intentos por IP cada 10 minutos.
+const WINDOW = 10 * 60 * 1000, MAX_TRIES = 5;
+const tries = new Map();
+function tooMany(ip) {
+  const now = Date.now();
+  if (tries.size > 5000) for (const [k, v] of tries) if (v.until < now) tries.delete(k);
+  const t = tries.get(ip);
+  if (!t || t.until < now) { tries.set(ip, { n: 1, until: now + WINDOW }); return false; }
+  return ++t.n > MAX_TRIES;
+}
+
 const FIND = `query F($q: String!) { customers(first: 1, query: $q) { nodes { id emailMarketingConsent { marketingState } } } }`;
 const UPDATE = `mutation U($input: CustomerEmailMarketingConsentUpdateInput!) {
   customerEmailMarketingConsentUpdate(input: $input) { userErrors { field message } } }`;
@@ -18,6 +30,9 @@ export default async (req) => {
   if (req.method !== "POST") return json(405, { error: "method" });
   const origin = req.headers.get("origin");
   if (origin && origin !== new URL(req.url).origin) return json(403, { error: "origin" });
+
+  const ip = req.headers.get("x-nf-client-connection-ip") || req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "?";
+  if (tooMany(ip)) return json(429, { error: "rate" });
 
   const body = await req.json().catch(() => ({}));
   if (body.website) return json(200, { ok: true }); // campo trampa para bots: se ignora en silencio
@@ -52,4 +67,8 @@ export default async (req) => {
   }
 };
 
-export const config = { path: "/api/newsletter" };
+export const config = {
+  path: "/api/newsletter",
+  // Límite de Netlify (por IP): 5 envíos por minuto; si se pasa, Netlify responde 429 sin ejecutar la función.
+  rateLimit: { windowLimit: 5, windowSize: 60, aggregateBy: ["ip", "domain"] },
+};
