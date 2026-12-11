@@ -1,0 +1,110 @@
+/* ----- Newsletter ----- */
+.newsletter .nl { position: relative; overflow: hidden; isolation: isolate; display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(1.25rem, 3vw, 3rem);
+  align-items: center; padding: clamp(1.5rem, 4vw, 3rem); border-radius: var(--radius-card); }
+.newsletter .nl::after { /* brillo de marca detrás del texto */
+  content: ""; position: absolute; inset: -40% -10% auto auto; width: 70%; aspect-ratio: 1; z-index: -1; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(189, 44, 47, calc(var(--glow) * 1.4)), rgba(81, 72, 141, calc(var(--glow) * .9)) 55%, transparent); filter: blur(10px); }
+.nl__copy h2 { margin: 0 0 .5rem; max-width: 20ch; }
+.nl__copy .lead { max-width: 44ch; }
+.nl__copy .eyebrow { margin-bottom: .9rem; }
+.nl__form { display: grid; grid-template-columns: 1fr auto; gap: .6rem; }
+.nl__form .input { min-height: 52px; border-radius: var(--radius-pill); font-size: 1rem; padding-inline: 1.25rem; width: 100%; }
+.nl__form .input[aria-invalid="true"] { border-color: var(--color-primary); }
+.nl__form .btn { min-height: 52px; padding-inline: 1.6rem; }
+.nl__form.is-busy .btn { cursor: progress; }
+.nl__hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.nl__msg { grid-column: 1 / -1; margin: 0; min-height: 1.4em; font-size: .9rem; color: var(--color-muted); }
+.nl__msg[data-kind="ok"] { color: #3fbf7f; font-weight: var(--fw-medium); }
+.nl__msg[data-kind="error"] { color: var(--color-primary); }
+.nl__note { grid-column: 1 / -1; margin: -.2rem 0 0; font-size: .8rem; color: var(--color-muted); }
+@media (max-width: 760px) {
+  .newsletter .nl { grid-template-columns: 1fr; }
+  .nl__form { grid-template-columns: 1fr; }
+}
+
+/* ----- Encuéntranos: mapa siempre en modo oscuro (también con el tema claro) ----- */
+.findus__wrap { position: relative; }
+.findus__stage { position: relative; height: clamp(440px, 46vw, 600px); border-radius: var(--radius-card); overflow: hidden; isolation: isolate;
+  background: #1b1c22; color: #f2f2f5; border: 1px solid rgba(255, 255, 255, .1); box-shadow: var(--glass-shadow); }
+.findus__map { position: absolute; inset: 0; z-index: 1; }
+.findus__map:focus-visible { outline: none; }
+.findus__stage:has(.findus__map:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+/* calles en modo oscuro, suave: se siguen distinguiendo parques, avenidas e íconos de negocios */
+.findus__map .leaflet-tile-pane { filter: invert(.9) hue-rotate(180deg) brightness(1.08) contrast(.88) saturate(.8); }
+.findus__map::after { content: ""; position: absolute; inset: 0; z-index: 450; pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 50%, transparent 60%, rgba(10, 10, 14, .45)); }
+.findus__map.leaflet-container { font-family: var(--font-body); background: #1b1c22; }
+.findus__map .leaflet-control-attribution { background: rgba(10, 10, 14, .7); color: #a3a3ad; font-size: .68rem; border-radius: 8px 0 0 0; }
+.findus__map .leaflet-control-attribution a { color: #d6d6de; }
+
+/* pin */
+.fu-pin { background: none; border: 0; }
+.fu-pin__head { position: absolute; left: 50%; top: 0; width: 46px; height: 46px; transform: translateX(-50%) rotate(-45deg);
+  border-radius: 50% 50% 50% 4px; display: grid; place-items: center;
+  background: linear-gradient(135deg, #e5484b, #9b354d 55%, #51488d); box-shadow: 0 0 0 3px rgba(255, 255, 255, .9), 0 10px 26px rgba(216, 57, 60, .6);
+  transition: transform .25s var(--ease); }
+.fu-pin__head b { transform: rotate(45deg); color: #fff; font-size: .9rem; font-weight: var(--fw-bold); letter-spacing: -.02em; }
+.fu-pin:hover .fu-pin__head { transform: translateX(-50%) rotate(-45deg) scale(1.08); }
+.fu-pin__pulse { position: absolute; left: 50%; bottom: 0; width: 18px; height: 8px; transform: translateX(-50%); border-radius: 50%; background: rgba(216, 57, 60, .9); }
+.fu-pin__pulse::before, .fu-pin__pulse::after { content: ""; position: absolute; left: 50%; top: 50%; width: 120px; height: 52px; border-radius: 50%;
+  transform: translate(-50%, -50%) scale(.1); border: 2px solid rgba(216, 57, 60, .8); animation: fu-ping 2.6s ease-out infinite; }
+.fu-pin__pulse::after { animation-delay: 1.3s; }
+@keyframes fu-ping { to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+.leaflet-tooltip.fu-tip { background: rgba(10, 10, 14, .85); color: #fff; border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px;
+  padding: .3rem .75rem; font: var(--fw-semibold) .8rem var(--font-body); box-shadow: 0 6px 20px rgba(0, 0, 0, .5); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.leaflet-tooltip.fu-tip::before { display: none; }
+.fu-me { fill: #4ea1ff; fill-opacity: 1; stroke: #fff; stroke-width: 3; }
+.fu-line { stroke: #f2f2f5; stroke-width: 2.5; stroke-dasharray: 6 8; stroke-opacity: .85; fill: none; animation: fu-dash 1s linear infinite; }
+@keyframes fu-dash { to { stroke-dashoffset: -14; } }
+
+/* botones del mapa */
+.findus__tools { position: absolute; right: 1rem; top: 1rem; z-index: 5; display: grid; gap: .45rem; }
+.fu-btn { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; font-size: 1.25rem; line-height: 1;
+  color: #f2f2f5; background: rgba(20, 20, 26, .72); border: 1px solid rgba(255, 255, 255, .14); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  transition: background .2s, transform .2s; touch-action: manipulation; }
+.fu-btn:hover { background: rgba(216, 57, 60, .85); }
+.fu-btn:active { transform: scale(.94); }
+.fu-btn:disabled { opacity: .5; cursor: progress; }
+.fu-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.findus__hint { position: absolute; left: 50%; bottom: 1rem; z-index: 5; transform: translateX(-50%); margin: 0; pointer-events: none;
+  padding: .3rem .8rem; border-radius: 999px; font-size: .75rem; color: #d6d6de; background: rgba(5, 6, 11, .6); white-space: nowrap; }
+
+/* tarjeta con la dirección: arriba a la izquierda, en el "cielo" */
+.findus__card { position: absolute; left: clamp(1rem, 2.5vw, 2rem); top: clamp(1rem, 2.5vw, 2rem); z-index: 6; width: min(360px, 40%);
+  padding: 1.25rem 1.35rem; border-radius: var(--radius-card); color: #f2f2f5;
+  background: rgba(14, 14, 19, .72); border: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 14px 40px rgba(0, 0, 0, .55);
+  -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%); }
+.findus__card p { margin: 0; }
+.findus__name { display: flex; align-items: center; gap: .45rem; font-weight: var(--fw-semibold); font-size: 1.05rem; color: #fff; }
+.findus__name svg { color: #e5484b; }
+.findus__addr { margin-top: .45rem !important; color: #e4e4ea; line-height: 1.45; }
+.findus__area { color: #a3a3ad; font-size: .92rem; }
+.findus__hours { display: flex; gap: .5rem; margin-top: .8rem; color: #c9c9d2; font-size: .9rem; }
+.findus__hours svg { flex: none; margin-top: .1rem; color: #a3a3ad; }
+.findus__hours ul { list-style: none; margin: 0; padding: 0; }
+.findus__phone { display: inline-flex; align-items: center; gap: .5rem; margin-top: .6rem; color: #e4e4ea; font-size: .92rem; }
+.findus__ctas { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.findus__ctas .btn { gap: .4rem; min-height: 42px; }
+.findus__card .btn--glass { background: rgba(255, 255, 255, .08); color: #f2f2f5; border-color: rgba(255, 255, 255, .14); }
+.findus__card .btn--glass:hover { background: rgba(255, 255, 255, .16); }
+.findus__dist { margin-top: .75rem !important; font-size: .9rem; color: #4ea1ff; font-weight: var(--fw-medium); }
+.findus__from { margin-top: .75rem; display: grid; gap: .4rem; font-size: .88rem; color: #c9c9d2; }
+.findus__from[hidden] { display: none; }
+.findus__from div { display: flex; gap: .4rem; }
+.findus__from .input { flex: 1; min-width: 0; min-height: 42px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, .08); color: #f2f2f5; border-color: rgba(255, 255, 255, .16); }
+.findus__from .btn { min-height: 42px; }
+.findus--nomap .findus__map, .findus--nomap .findus__tools, .findus--nomap .findus__hint { display: none; }
+
+@media (max-width: 860px) {
+  .findus__stage { height: 440px; }
+  .findus__card { position: relative; left: auto; top: auto; width: auto; margin-top: .75rem;
+    background: var(--glass-bg-strong); color: var(--color-text); border-color: var(--glass-edge); box-shadow: var(--glass-shadow); }
+  .findus__name, .findus__addr { color: var(--color-text); }
+  .findus__area, .findus__hours, .findus__phone, .findus__from { color: var(--color-muted); }
+  .findus__from .input { background: var(--ctl-bg); color: var(--color-text); border-color: var(--glass-edge); }
+  .findus__card .btn--glass { background: var(--ctl-bg); color: var(--color-text); border-color: var(--glass-edge); }
+  .findus__hint { bottom: .75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fu-pin__pulse::before, .fu-pin__pulse::after, .fu-line { animation: none; }
+}

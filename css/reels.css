@@ -1,0 +1,37 @@
+/* ----- Reels en "Marcas que manejamos": 3 videos verticales en abanico con aro de color de marca ----- */
+@property --reel-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.reels { display: flex; justify-content: center; align-items: center; gap: clamp(.75rem, 2.5vw, 2.25rem);
+  margin: clamp(1.75rem, 4vw, 3rem) auto 0; padding: 1.5rem 1rem 2.5rem; }
+.reel { --rot: 0deg; --y: 0px; --s: 1; position: relative; display: block; flex: none; width: clamp(150px, 19vw, 260px); aspect-ratio: 9 / 16;
+  border-radius: 30px; transform: translateY(var(--y)) rotate(var(--rot)) scale(var(--s)); transition: transform .5s var(--ease), filter .4s;
+  -webkit-tap-highlight-color: transparent; }
+.reel[data-i="0"] { --rot: -7deg; --y: 28px; }
+.reel[data-i="1"] { --s: 1.1; z-index: 2; }
+.reel[data-i="2"] { --rot: 7deg; --y: 28px; }
+/* aro de gradiente que gira alrededor del video */
+.reel__ring { position: absolute; inset: -3px; border-radius: 33px; z-index: 0;
+  background: conic-gradient(from var(--reel-a), #d8393c, #9b354d, #51488d, #d8393c);
+  animation: reel-spin 6s linear infinite; }
+.reel__ring::after { content: ""; position: absolute; inset: 12% -6% -10%; z-index: -1; border-radius: 40px; filter: blur(28px); opacity: .5;
+  background: inherit; }
+@keyframes reel-spin { to { --reel-a: 360deg; } }
+.reel__frame { position: absolute; inset: 0; z-index: 1; overflow: hidden; border-radius: 30px; background: #0a0a0d; }
+.reel video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.reel__shade { position: absolute; inset: auto 0 0; height: 32%; background: linear-gradient(transparent, rgba(0, 0, 0, .65)); pointer-events: none; }
+.reel__tag { position: absolute; left: 50%; bottom: .9rem; transform: translateX(-50%); padding: .35rem .9rem; border-radius: 999px; white-space: nowrap;
+  font-size: .8rem; font-weight: var(--fw-semibold); color: #fff; background: rgba(10, 10, 14, .55); border: 1px solid rgba(255, 255, 255, .18);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: background .2s; }
+.reel:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 6px; }
+@media (hover: hover) and (pointer: fine) {
+  .reels:hover .reel { filter: brightness(.6) saturate(.8); }
+  .reels .reel:hover { --rot: 0deg; --y: -10px; --s: 1.14; z-index: 3; filter: none; }
+  .reel:hover .reel__tag { background: var(--color-primary); border-color: transparent; }
+}
+/* celular: deslizar de lado */
+@media (max-width: 640px) {
+  .reels { justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; gap: 1rem; padding: 1.25rem 19vw 2rem; margin-top: 1.25rem;
+    scrollbar-width: none; overscroll-behavior-x: contain; }
+  .reels::-webkit-scrollbar { display: none; }
+  .reel, .reel[data-i] { width: 62vw; scroll-snap-align: center; --rot: 0deg; --y: 0px; --s: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .reel__ring { animation: none; } .reel { transition: none; } }

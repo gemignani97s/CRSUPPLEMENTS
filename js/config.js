@@ -41,6 +41,29 @@ export const CONFIG = {
     pin: ["ghost"],
   },
 
+  // ---------- Reels en "Marcas que manejamos" (inicio) ----------
+  // Videos verticales (9:16) en assets/video/web/, sin audio (siempre se reproducen en silencio). El segundo va al centro.
+  // brand: nombre de la marca (el video lleva a sus productos). poster: imagen mientras carga.
+  reels: [
+    { src: "/assets/video/web/batman-youngla-video.mp4", poster: "/assets/video/web/batman-youngla-video.jpg", brand: "YoungLA" },
+    { src: "/assets/video/web/gymshark-video.mp4", poster: "/assets/video/web/gymshark-video.jpg", brand: "Gymshark" },
+    { src: "/assets/video/web/youngla-demoslayer-video.mp4", poster: "/assets/video/web/youngla-demoslayer-video.jpg", brand: "YoungLA" },
+  ],
+
+  // ---------- "Encuéntranos" (inicio): ubicación del local en el mapa ----------
+  // lat / lng: en Google Maps haz clic derecho sobre el local y copia los dos números (p. ej. 25.6866, -100.3161).
+  // mapsUrl: link de "Compartir" del local en Google Maps (opcional; si está vacío, "Cómo llegar" usa lat/lng).
+  // hours: horario (una línea por renglón). phone: teléfono (opcional).
+  location: {
+    name: "CR Supplements",
+    address: "Av. Simón Bolívar 1985, Mitras Centro",
+    area: "64460 Monterrey, N.L.",
+    lat: 25.7008219, lng: -100.3427911,
+    mapsUrl: "",
+    hours: { es: [], en: [] },
+    phone: "",
+  },
+
   // Cuenta de cliente: página de inicio de sesión de Shopify (cuentas de cliente nuevas).
   // Ahí se activan Google/Facebook (Configuración > Cuentas de cliente) y la base para un programa de puntos.
   // Si conectas un dominio propio, cámbialo por https://TU-DOMINIO/account

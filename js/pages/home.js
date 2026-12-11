@@ -6,6 +6,9 @@ import { CONFIG } from "../config.js";
 import { getCatalogIndex, getBrandList, brandOf } from "../services/brands.js";
 import { productCard } from "../ui/productCard.js";
 import { mountExplorer } from "../ui/explorer.js";
+import { mountNewsletter } from "../ui/newsletter.js";
+import { mountFindUs } from "../ui/findUs.js";
+import { mountReels } from "../ui/reels.js";
 
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -15,6 +18,11 @@ const priceOf = (p) => money(p.priceRange.minVariantPrice.amount, p.priceRange.m
 const big = (url, w) => url.replace(/_\d+x(\.\w+)(\?|$)/, `_${w}x$1$2`);
 
 export async function init() {
+  // Newsletter y mapa no dependen del catálogo: se activan de inmediato.
+  mountNewsletter($("#nl-form"));
+  mountFindUs($("#encuentranos"));
+  mountReels($("#reels"));
+
   const [cols, all] = await Promise.all([getCollections(4), getCatalogIndex()]);
 
   // ---------- 4 categorías globales ----------
