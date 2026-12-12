@@ -26,12 +26,47 @@ function videoBlock(p) {
   }).join("")}</div>`;
 }
 
+// SEO: descripción, vista previa y datos de producto para Google (se leen al renderizar la página).
+function seo(p) {
+  const text = (sanitizeToFragment(p.descriptionHtml).textContent || "").replace(/\s+/g, " ").trim();
+  const desc = (text || p.title).slice(0, 155);
+  const img = p.images?.nodes?.[0]?.url || "";
+  const url = `${location.origin}/producto?handle=${encodeURIComponent(p.handle || param("handle"))}`;
+  const meta = (attr, key, val) => {
+    let m = document.head.querySelector(`meta[${attr}="${key}"]`);
+    if (!m) { m = document.createElement("meta"); m.setAttribute(attr, key); document.head.append(m); }
+    m.setAttribute("content", val);
+  };
+  meta("name", "description", desc);
+  document.head.querySelector('meta[name="description"]')?.removeAttribute("data-i18n-attr");
+  meta("property", "og:title", p.title); meta("property", "og:description", desc); meta("property", "og:type", "product");
+  meta("property", "og:url", url);
+  if (img) { meta("property", "og:image", img); document.head.querySelectorAll('meta[property^="og:image:"]').forEach((m) => m.remove()); }
+  let link = document.head.querySelector('link[rel="canonical"]');
+  if (!link) { link = document.createElement("link"); link.rel = "canonical"; document.head.append(link); }
+  link.href = url;
+  const vs = p.variants?.nodes || [];
+  const prices = vs.map((v) => Number(v.price.amount)).filter((n) => n > 0);
+  const ld = {
+    "@context": "https://schema.org", "@type": "Product", name: p.title, description: desc, url,
+    image: (p.images?.nodes || []).slice(0, 5).map((i) => i.url),
+    ...(p.vendor && !CONFIG.genericVendors?.includes(p.vendor) ? { brand: { "@type": "Brand", name: p.vendor } } : {}),
+    ...(prices.length ? { offers: { "@type": "AggregateOffer", priceCurrency: vs[0].price.currencyCode,
+      lowPrice: Math.min(...prices).toFixed(2), highPrice: Math.max(...prices).toFixed(2), offerCount: vs.length,
+      availability: `https://schema.org/${vs.some((v) => v.availableForSale) ? "InStock" : "OutOfStock"}` } } : {}),
+  };
+  const tag = document.createElement("script");
+  tag.type = "application/ld+json"; tag.textContent = JSON.stringify(ld).replace(/</g, "\\u003c");
+  document.head.append(tag);
+}
+
 export async function init() {
   const handle = param("handle");
   const p = handle ? await getProduct(handle) : null; // sin handle no se consulta la API
   const root = $("#product");
   if (!p) { root.innerHTML = `<p class="empty">${esc(t("product.notFound"))}</p>`; return; }
   document.title = `${p.title} — ${CONFIG.brand}`;
+  seo(p);
   emit("product:view", p);
 
   const variants = p.variants.nodes;

@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /cuenta
+Disallow: /api/
+
+Sitemap: https://crsupplements.netlify.app/sitemap.xml

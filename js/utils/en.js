@@ -1,6 +1,6 @@
 export default {
-  "meta.home.title": "Home — {brand}",
-  "meta.home.desc": "{brand} online store. Browse our products and shop securely.",
+  "meta.home.title": "{brand} | Supplements & activewear in Monterrey",
+  "meta.home.desc": "100% authentic supplements and activewear: protein, creatine, pre-workout, YoungLA, Gymshark and more. Store in Monterrey, shop online and earn points.",
   "meta.catalog.title": "Catalog — {brand}",
   "meta.catalog.desc": "Browse the full {brand} catalog.",
   "meta.product.title": "Product — {brand}",
@@ -284,6 +284,8 @@ export default {
   // Sobre nosotros
   "nav.about": "About",
   "footer.about": "About us",
+  "footer.follow": "Follow us",
+  "footer.followOn": "Follow us on {net}",
   "footer.shop": "Shop",
   "footer.help": "Your account",
   "footer.tagline": "Original, premium-quality supplements, sportswear and accessories.",

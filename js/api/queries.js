@@ -43,7 +43,7 @@ export const COLLECTIONS = `query($first:Int!) ${CTX} {
 
 export const PRODUCT = `query($handle:String!) ${CTX} {
   product(handle:$handle) {
-    id title descriptionHtml availableForSale
+    id handle title vendor descriptionHtml availableForSale
     options { name values }
     images(first:10) { nodes { url(transform:{maxWidth:1000}) altText } }
     media(first:12) { nodes { mediaContentType

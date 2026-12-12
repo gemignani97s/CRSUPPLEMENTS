@@ -9,6 +9,18 @@ import { initSearch } from "./search.js";
 import { authEnabled, isSignedIn, greetingName, signIn, signOut } from "../services/customerAuth.js";
 
 const svg = (d, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+// Logos de redes, trazo simple en el color del texto (blanco sobre el fondo negro).
+const SOCIAL = {
+  instagram: { label: "Instagram", svg: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r=".6" fill="currentColor" stroke="none"/></svg>` },
+  facebook: { label: "Facebook", svg: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.8 1.4-3.8 3.9v2.3H8v3h2.5V21h3z"/></svg>` },
+};
+function socialLinks() {
+  const list = Object.entries(CONFIG.social || {}).filter(([k, url]) => SOCIAL[k] && /^https:\/\//.test(url || ""));
+  if (!list.length) return "";
+  return `<div class="footer__social" aria-label="${esc(t("footer.follow"))}" role="group">${list.map(([k, url]) =>
+    `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t("footer.followOn", { net: SOCIAL[k].label }))}">${SOCIAL[k].svg}</a>`).join("")}</div>`;
+}
+
 const ICON = {
   menu: svg(`<path d="M4 7h16M4 12h16M4 17h16"/>`),
   close: svg(`<path d="M6 6l12 12M18 6L6 18"/>`),
@@ -183,6 +195,7 @@ export function renderLayout() {
       <div class="footer__brand">
         <a class="logo" href="./" aria-label="${esc(CONFIG.brand)}">${CONFIG.logo ? `<img src="${esc(CONFIG.logo)}" alt="${esc(CONFIG.brand)}" height="32" loading="lazy" decoding="async">` : esc(CONFIG.brand)}</a>
         <p>${esc(t("footer.tagline"))}</p>
+        ${socialLinks()}
       </div>
       <nav class="footer__col" aria-label="${esc(t("footer.shop"))}"><p class="footer__title">${esc(t("footer.shop"))}</p>
         <a href="catalogo.html">${esc(t("nav.ctaCatalog"))}</a><a href="marcas.html">${esc(t("nav.brands"))}</a><a href="${linkHref(DEALS)}">${esc(t("nav.deals"))}</a></nav>

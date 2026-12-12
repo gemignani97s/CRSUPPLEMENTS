@@ -1,7 +1,7 @@
 // Diccionario en español (idioma base: si falta una clave en otro idioma se usa esta).
 export default {
-  "meta.home.title": "Inicio — {brand}",
-  "meta.home.desc": "Tienda en línea de {brand}. Conoce nuestros productos y compra de forma segura.",
+  "meta.home.title": "{brand} | Suplementos y ropa deportiva en Monterrey",
+  "meta.home.desc": "Suplementos y ropa deportiva 100% originales: proteínas, creatinas, pre entrenos, YoungLA, Gymshark y más. Tienda en Monterrey, compra en línea y gana puntos.",
   "meta.catalog.title": "Catálogo — {brand}",
   "meta.catalog.desc": "Explora el catálogo completo de {brand}.",
   "meta.product.title": "Producto — {brand}",
@@ -285,6 +285,8 @@ export default {
   // Sobre nosotros
   "nav.about": "Nosotros",
   "footer.about": "Sobre nosotros",
+  "footer.follow": "Síguenos",
+  "footer.followOn": "Síguenos en {net}",
   "footer.shop": "Tienda",
   "footer.help": "Tu cuenta",
   "footer.tagline": "Suplementos, ropa y accesorios deportivos originales de calidad premium.",

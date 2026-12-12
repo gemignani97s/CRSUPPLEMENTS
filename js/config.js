@@ -64,6 +64,12 @@ export const CONFIG = {
     phone: "",
   },
 
+  // Redes sociales (pie de página). Deja vacío el link de la que no uses.
+  social: {
+    instagram: "https://www.instagram.com/cr.supplements_mty/",
+    facebook: "https://www.facebook.com/profile.php?id=61569528851578",
+  },
+
   // Cuenta de cliente: página de inicio de sesión de Shopify (cuentas de cliente nuevas).
   // Ahí se activan Google/Facebook (Configuración > Cuentas de cliente) y la base para un programa de puntos.
   // Si conectas un dominio propio, cámbialo por https://TU-DOMINIO/account

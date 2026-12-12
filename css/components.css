@@ -578,6 +578,10 @@ a.account-panel__perk:hover { background: var(--ctl-bg-hover); }
 .site-footer .footer__grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 2rem; padding-bottom: 1.5rem; }
 .footer__brand p { margin: .75rem 0 0; max-width: 36ch; }
 .footer__brand .logo img { height: 32px; width: auto; }
+.footer__social { display: flex; gap: .6rem; margin-top: 1rem; }
+.footer__social a { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; color: var(--color-text);
+  border: 1px solid var(--color-border); opacity: .85; transition: opacity .15s, border-color .15s, transform .15s; }
+.footer__social a:hover, .footer__social a:focus-visible { opacity: 1; border-color: currentColor; transform: translateY(-1px); }
 .footer__col { display: grid; align-content: start; gap: .45rem; }
 .footer__col a { color: var(--color-text); opacity: .8; transition: opacity .15s; }
 .footer__col a:hover { opacity: 1; color: var(--color-primary); }

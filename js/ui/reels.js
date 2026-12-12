@@ -15,8 +15,8 @@ export function mountReels(box) {
       aria-label="${esc(t("reels.see", { brand: r.brand || CONFIG.brand }))}">
       <span class="reel__ring" aria-hidden="true"></span>
       <span class="reel__frame">
-        <video muted autoplay loop playsinline webkit-playsinline disablepictureinpicture preload="${i === 1 ? "auto" : "metadata"}"
-          ${r.poster ? `poster="${esc(r.poster)}"` : ""} src="${esc(r.src)}" aria-hidden="true" tabindex="-1"></video>
+        <video muted loop playsinline webkit-playsinline disablepictureinpicture preload="none"
+          ${r.poster ? `poster="${esc(r.poster)}"` : ""} data-src="${esc(r.src)}" aria-hidden="true" tabindex="-1"></video>
         <span class="reel__shade" aria-hidden="true"></span>
         ${r.brand ? `<span class="reel__tag">${esc(r.brand)}</span>` : ""}
       </span>
@@ -35,8 +35,14 @@ export function mountReels(box) {
 
   // Algunos celulares (ahorro de batería en iPhone, ahorro de datos en Android) bloquean el autoplay:
   // en ese caso se reintenta con el primer toque o desplazamiento del cliente.
+  // El video se descarga solo cuando la sección está por verse (antes se bajaban los 3 al abrir el inicio).
   const visible = new Set();
-  const play = (v) => v.play().catch(() => box.classList.add("is-blocked"));
+  const load = (v) => { if (v.dataset.src) { v.src = v.dataset.src; delete v.dataset.src; v.preload = "auto"; } };
+  const near = new IntersectionObserver((entries) => entries.forEach((e) => {
+    if (e.isIntersecting) { load(e.target); near.unobserve(e.target); }
+  }), { rootMargin: "300px 0px" });
+  vids.forEach((v) => near.observe(v));
+  const play = (v) => { load(v); return v.play().catch(() => box.classList.add("is-blocked")); };
   const io = new IntersectionObserver((entries) => entries.forEach((e) => {
     const v = e.target;
     if (e.isIntersecting) { visible.add(v); play(v); } else { visible.delete(v); v.pause(); }
