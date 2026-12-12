@@ -2,6 +2,7 @@ import { shopify } from "../api/client.js";
 import * as Q from "../api/queries.js";
 import { CONFIG } from "../config.js";
 import { getBrandProducts } from "./brands.js";
+import { swr } from "../utils/swr.js";
 
 // tags: ["Hombres","Joggers"] → tag:"Hombres" AND tag:"Joggers" (sintaxis de búsqueda de Shopify)
 const tagQuery = (tags) => tags.map((t) => `tag:"${String(t).replace(/["\\]/g, "")}"`).join(" AND ");
@@ -19,13 +20,16 @@ function cached(key, fn) {
 export function getProducts(opts = {}) {
   const { after = null, q = "", collection = "", tags = [], brand = "", sortKey, reverse = false } = opts;
   const first = CONFIG.pageSize;
-  return cached(JSON.stringify(opts), async () => {
-    if (brand) { // filtrado local sobre el índice del catálogo; "after" es la posición
-      const r = await getBrandProducts(brand);
-      const start = Number(after) || 0, end = start + first;
-      return { title: r.name, nodes: r.nodes.slice(start, end),
-        pageInfo: { hasNextPage: end < r.nodes.length, endCursor: String(end) } };
-    }
+  const key = JSON.stringify(opts);
+  // las búsquedas escritas por el cliente no se guardan en el navegador (son muchas y únicas)
+  return cached(key, () => brand ? fromBrand() : q ? fromShopify() : swr("list:" + key, fromShopify));
+  async function fromBrand() { // filtrado local sobre el índice del catálogo; "after" es la posición
+    const r = await getBrandProducts(brand);
+    const start = Number(after) || 0, end = start + first;
+    return { title: r.name, nodes: r.nodes.slice(start, end),
+      pageInfo: { hasNextPage: end < r.nodes.length, endCursor: String(end) } };
+  }
+  async function fromShopify() {
     if (tags.length) {
       const query = q ? `(${q}) AND ${tagQuery(tags)}` : tagQuery(tags);
       return (await shopify(Q.SEARCH, { q: query, first, after })).products;
@@ -37,17 +41,17 @@ export function getProducts(opts = {}) {
     }
     if (q) return (await shopify(Q.SEARCH, { q, first, after })).products;
     return (await shopify(Q.PRODUCTS, { first, after, sortKey, reverse })).products;
-  });
+  }
 }
 
 export const getProduct = (handle) =>
   cached("p:" + handle, async () => (await shopify(Q.PRODUCT, { handle })).product);
 
 export const getBestSellers = (q = "", first = 3) =>
-  cached("bs:" + q + first, async () => (await shopify(Q.BEST_SELLERS, { q, first })).products.nodes);
+  cached("bs:" + q + first, () => swr("bs:" + q + first, async () => (await shopify(Q.BEST_SELLERS, { q, first })).products.nodes));
 
 export const getCollections = (first = 12) =>
-  cached("c:" + first, async () => (await shopify(Q.COLLECTIONS, { first })).collections.nodes);
+  cached("c:" + first, () => swr("c:" + first, async () => (await shopify(Q.COLLECTIONS, { first })).collections.nodes));
 
 export const predictiveSearch = (q, limit = 6) =>
   cached("ps:" + q.toLowerCase(), async () => (await shopify(Q.PREDICTIVE, { q, limit })).predictiveSearch);

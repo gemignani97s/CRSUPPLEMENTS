@@ -7,3 +7,18 @@
   Permissions-Policy: camera=(), microphone=(), payment=(), usb=(), geolocation=(self)
   Cross-Origin-Opener-Policy: same-origin
   Strict-Transport-Security: max-age=31536000
+
+# Cache del navegador (velocidad). Las fuentes nunca cambian; fotos, videos, 3D y librerias
+# se guardan una semana. HTML, CSS y JS propios se revalidan en cada visita (asi cada push se ve al instante).
+/assets/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/assets/3d/*
+  Cache-Control: public, max-age=604800
+/assets/video/*
+  Cache-Control: public, max-age=604800
+/assets/img/*
+  Cache-Control: public, max-age=604800
+/img/*
+  Cache-Control: public, max-age=604800
+/js/vendor/*
+  Cache-Control: public, max-age=604800

@@ -23,32 +23,40 @@ export async function init() {
   mountFindUs($("#encuentranos"));
   mountReels($("#reels"));
 
-  const [cols, all] = await Promise.all([getCollections(4), getCatalogIndex()]);
+  // Todo se pide a la vez (antes iba uno tras otro).
+  const allP = getCatalogIndex();
+  const pickedP = CONFIG.newArrivalsCollection
+    ? getProducts({ collection: CONFIG.newArrivalsCollection }).then((r) => r.nodes || []).catch(() => [])
+    : Promise.resolve([]);
 
   // ---------- 4 categorías globales ----------
-  $("#collections").innerHTML = cols.map((c) => `
+  getCollections(4).then((cols) => {
+    $("#collections").innerHTML = cols.map((c) => `
     <a class="cat" href="catalogo.html?collection=${esc(c.handle)}">
       <span class="cat__img">${c.image ? `<img src="${esc(c.image.url)}" alt="" loading="eager" decoding="async">` : ""}</span>
       <span class="cat__name">${esc(c.title)}</span></a>`).join("");
+  }).catch((e) => console.error(e));
 
   // Novedades: colección de Shopify elegida a mano (CONFIG.newArrivalsCollection) o, si no hay, lo más reciente.
-  const picked = CONFIG.newArrivalsCollection
-    ? await getProducts({ collection: CONFIG.newArrivalsCollection }).then((r) => r.nodes || []).catch(() => [])
-    : [];
-  const fresh = (picked.length ? picked : [...all].sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")))
-    .filter((p) => p.featuredImage && p.availableForSale);
+  // Si hay colección, el hero y las novedades se pintan sin esperar el índice completo del catálogo.
+  const showFresh = (list) => {
+    const fresh = list.filter((p) => p.featuredImage && p.availableForSale);
+    hero(fresh.slice(0, 5));
+    $("#featured").innerHTML = fresh.slice(0, 12).map(productCard).join("");
+  };
+  const picked = await pickedP;
+  if (picked.length) showFresh(picked);
 
-  // ---------- Hero ----------
+  const all = await allP;
+  if (!picked.length) showFresh([...all].sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")));
+
+  // ---------- Hero: cifras ----------
   const brands = new Set(all.map(brandOf).filter(Boolean));
   $("#hero-stats").innerHTML = [
     [`${Math.floor(all.length / 10) * 10}+`, t("home.stat.products")],
     [`${brands.size}`, t("home.stat.brands")],
     ["🔒", t("home.stat.secure")],
   ].map(([n, l]) => `<li><strong>${esc(n)}</strong><span>${esc(l)}</span></li>`).join("");
-  hero(fresh.slice(0, 5));
-
-  // ---------- Novedades ----------
-  $("#featured").innerHTML = fresh.slice(0, 12).map(productCard).join("");
 
   // ---------- Estudio 3D ----------
   // Los más vendidos de Suplementos según Shopify (con modelo 3D si lo tienen).

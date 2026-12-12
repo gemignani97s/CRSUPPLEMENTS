@@ -3,7 +3,7 @@
 import { shopify } from "../api/client.js";
 import * as Q from "../api/queries.js";
 import { CONFIG } from "../config.js";
-import { lang, country } from "../utils/i18n.js";
+import { swr } from "../utils/swr.js";
 
 const norm = (s = "") => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "");
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -42,17 +42,12 @@ export function brandOf(p) {
   return out;
 }
 
-// Índice de todo el catálogo (solo datos de tarjeta). Se guarda 20 min en la pestaña para no repetir.
-const TTL = 20 * 60 * 1000;
-const KEY = `catalogIndex:v2:${lang}:${country}`;
+// Índice de todo el catálogo (solo datos de tarjeta). Se guarda en el navegador (ver utils/swr.js):
+// en visitas repetidas sale al instante y se actualiza en segundo plano.
 let indexPromise = null;
 export function getCatalogIndex() {
   if (indexPromise) return indexPromise;
-  try {
-    const hit = JSON.parse(sessionStorage.getItem(KEY) || "null");
-    if (hit && Date.now() - hit.at < TTL) return (indexPromise = Promise.resolve(hit.nodes));
-  } catch { /* sin almacenamiento */ }
-  indexPromise = (async () => {
+  indexPromise = swr("catalogIndex", async () => {
     const nodes = [];
     let after = null;
     for (let i = 0; i < 20; i++) { // tope de seguridad: 5,000 productos
@@ -61,9 +56,8 @@ export function getCatalogIndex() {
       if (!d.products.pageInfo.hasNextPage) break;
       after = d.products.pageInfo.endCursor;
     }
-    try { sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), nodes })); } catch { /* lleno: se ignora */ }
     return nodes;
-  })();
+  });
   indexPromise.catch(() => { indexPromise = null; });
   return indexPromise;
 }
