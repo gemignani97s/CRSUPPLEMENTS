@@ -28,6 +28,10 @@ export async function init() {
   const pickedP = CONFIG.newArrivalsCollection
     ? getProducts({ collection: CONFIG.newArrivalsCollection }).then((r) => r.nodes || []).catch(() => [])
     : Promise.resolve([]);
+  // Novedades por sexo: una colección de Shopify por pestaña (CONFIG.newArrivalsTabs).
+  const tabs = (CONFIG.newArrivalsTabs || []).map((tb) => ({ ...tb,
+    list: getProducts({ collection: tb.collection }).then((r) => (r.nodes || []).filter((p) => p.featuredImage && p.availableForSale)).catch(() => []) }));
+  const tabsP = mountNewTabs(tabs);
 
   // ---------- 4 categorías globales ----------
   getCollections(4).then((cols) => {
@@ -37,18 +41,23 @@ export async function init() {
       <span class="cat__name">${esc(c.title)}</span></a>`).join("");
   }).catch((e) => console.error(e));
 
-  // Novedades: colección de Shopify elegida a mano (CONFIG.newArrivalsCollection) o, si no hay, lo más reciente.
-  // Si hay colección, el hero y las novedades se pintan sin esperar el índice completo del catálogo.
-  const showFresh = (list) => {
-    const fresh = list.filter((p) => p.featuredImage && p.availableForSale);
-    hero(fresh.slice(0, 5));
-    $("#featured").innerHTML = fresh.slice(0, 12).map(productCard).join("");
-  };
-  const picked = await pickedP;
-  if (picked.length) showFresh(picked);
+  // Respaldo si las pestañas por sexo no tienen productos: colección "novedades" (CONFIG.newArrivalsCollection)
+  // o, si no hay, lo más reciente.
+  const fresh = (list) => list.filter((p) => p.featuredImage && p.availableForSale);
+  const tabsOk = await tabsP;
+  const picked = tabsOk ? [] : fresh(await pickedP);
+  if (picked.length) $("#featured").innerHTML = picked.slice(0, 12).map(productCard).join("");
 
   const all = await allP;
-  if (!picked.length) showFresh([...all].sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")));
+  const newest = () => fresh([...all].sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")));
+  if (!tabsOk && !picked.length) $("#featured").innerHTML = newest().slice(0, 12).map(productCard).join("");
+
+  // ---------- Hero: Best Sellers con foto sin fondo (CONFIG.hero) ----------
+  const best = (CONFIG.hero || []).map((h) => {
+    const p = all.find((x) => x.handle === h.handle);
+    return p && p.availableForSale ? { ...p, cut: h.img } : null;
+  }).filter(Boolean);
+  hero(best.length ? best : (picked.length ? picked : newest()).slice(0, 5));
 
   // ---------- Hero: cifras ----------
   const brands = new Set(all.map(brandOf).filter(Boolean));
@@ -83,13 +92,34 @@ export async function init() {
   mountExplorer($("#shop"), { pageSize: 12, noAutoMore: true });
 }
 
+// Novedades por sexo: pestañas (Mujer / Hombre) que cambian el carrusel. Devuelve true si alguna tiene productos.
+async function mountNewTabs(tabs) {
+  const bar = $("#new-tabs"), rail = $("#featured"), all = $("#new-all");
+  if (!tabs.length || !bar) return false;
+  const lists = await Promise.all(tabs.map((tb) => tb.list));
+  const ok = tabs.map((tb, i) => ({ ...tb, items: lists[i] })).filter((tb) => tb.items.length);
+  if (!ok.length) { bar.hidden = true; return false; }
+  bar.innerHTML = ok.map((tb, i) => `<button type="button" aria-pressed="${!i}" data-k="${esc(tb.key)}">${esc(t("home.new." + tb.key))}</button>`).join("");
+  const show = (i) => {
+    const tb = ok[i];
+    $$("button", bar).forEach((b, j) => b.setAttribute("aria-pressed", String(j === i)));
+    rail.innerHTML = tb.items.slice(0, 12).map(productCard).join("");
+    rail.scrollLeft = 0;
+    if (all) all.href = `catalogo.html?collection=${encodeURIComponent(tb.collection)}`;
+  };
+  bar.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) show([...bar.children].indexOf(b)); });
+  bar.hidden = ok.length < 2;
+  show(0);
+  return true;
+}
+
 // Hero: tarjetas de producto en abanico 3D que rotan solas y siguen el cursor.
 function hero(items) {
   if (!items.length) return;
   const stage = $("#hero-stage"), cards = $("#hero-cards"), cap = $("#hero-caption"), dots = $("#hero-dots");
   cards.innerHTML = items.map((p, i) => `
-    <a class="hcard" href="${href(p)}" data-i="${i}" tabindex="-1" aria-hidden="true">
-      <img src="${esc(big(p.featuredImage.url, 800))}" alt="${esc(p.featuredImage.altText || p.title)}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async">
+    <a class="hcard${p.cut ? " hcard--cut" : ""}" href="${href(p)}" data-i="${i}" tabindex="-1" aria-hidden="true">
+      <img src="${esc(p.cut || big(p.featuredImage.url, 800))}" alt="${esc(p.featuredImage.altText || p.title)}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async">
     </a>`).join("");
   dots.innerHTML = items.map((p, i) => `<button type="button" aria-label="${esc(t("home.hero.slide", { n: i + 1, total: items.length }))}"></button>`).join("");
   let cur = 0, timer = 0;
@@ -104,7 +134,7 @@ function hero(items) {
     });
     $$("button", dots).forEach((b, j) => b.setAttribute("aria-current", String(j === cur)));
     const p = items[cur], b = brandOf(p);
-    cap.innerHTML = `<span class="hero__badge">${esc(t("home.hero.newTag"))}</span>
+    cap.innerHTML = `<span class="hero__badge">${esc(t(p.cut ? "home.hero.bestTag" : "home.hero.newTag"))}</span>
       ${b ? `<span class="hero__brand">${esc(b)}</span>` : ""}
       <a class="hero__name" href="${href(p)}">${esc(p.title)}</a>
       <span class="hero__row"><strong>${priceOf(p)}</strong>

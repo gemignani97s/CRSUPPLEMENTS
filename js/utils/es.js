@@ -25,6 +25,8 @@ export default {
 
   "home.collections": "Colecciones",
   "home.new": "Novedades",
+  "home.new.women": "Mujer",
+  "home.new.men": "Hombre",
 
   "catalog.title": "Catálogo",
   "catalog.results": "Resultados para “{q}”",
@@ -118,6 +120,7 @@ export default {
   "home.hero.cta1": "Comprar suplementos",
   "home.hero.cta2": "Ver novedades",
   "home.hero.newTag": "Nuevo",
+  "home.hero.bestTag": "Best Seller",
   "home.hero.slide": "Ver producto {n} de {total}",
   "home.stat.products": "productos",
   "home.stat.brands": "marcas",

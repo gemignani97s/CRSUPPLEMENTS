@@ -29,16 +29,32 @@ export const CONFIG = {
   // que tengan ahí (para elegirlos a mano). Si no existe o está vacía, se muestran los productos creados más recientemente.
   newArrivalsCollection: "novedades",
 
+  // Novedades por sexo (home): colecciones manuales de Shopify, una pestaña cada una (en el orden de la colección).
+  newArrivalsTabs: [
+    { key: "women", collection: "novedades-mujer" },
+    { key: "men", collection: "novedades-hombre" },
+  ],
+
+  // Hero (portada): productos de la colección Best Seller con foto recortada sin fondo (assets/img/hero/*.webp).
+  // Si un producto se agota o no existe, se omite. Para cambiarlos: pon el handle y su imagen sin fondo.
+  hero: [
+    { handle: "power-t-shirt-oversized-fit-gymshark", img: "/assets/img/hero/power-t-shirt-oversized-fit-gymshark.webp" },
+    { handle: "mutant-whey", img: "/assets/img/hero/mutant-whey.webp" },
+    { handle: "everyday-seamless-leggings-gymshark", img: "/assets/img/hero/everyday-seamless-leggings-gymshark.webp" },
+    { handle: "c-1000-now", img: "/assets/img/hero/c-1000-now.webp" },
+    { handle: "creatina-monohidratada-gat", img: "/assets/img/hero/creatina-monohidratada-gat.webp" },
+  ],
+
   // Escenario "Los más vendidos, bajo la luz" (home).
   // models: modelos 3D (.glb) propios por handle de producto. Si el producto ya tiene un 3D subido en Shopify, se usa ese.
   // pin: productos que siempre salen primero en el escenario (el resto son los más vendidos). Máximo 3 en total.
   studio: {
     models: {
-      "ghost": "/assets/3d/ghost-whey.glb",
-      "ghostr-energy-zero-sugar": "/assets/3d/ghost-energy.glb",
-      "premium-whey-usn-lab": "/assets/3d/usn-premium-whey.glb",
+      "pre-entreno-legend-ghost": "/assets/3d/ghost-legend.glb",
+      "iso-100-dymatize": "/assets/3d/iso-100-dymatize.glb",
+      "creatine-monohydrate-nutrex": "/assets/3d/nutrex-creatine.glb",
     },
-    pin: ["ghost"],
+    pin: ["pre-entreno-legend-ghost", "iso-100-dymatize", "creatine-monohydrate-nutrex"],
   },
 
   // ---------- Reels en "Marcas que manejamos" (inicio) ----------
