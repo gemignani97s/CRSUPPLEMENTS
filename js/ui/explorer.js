@@ -40,7 +40,8 @@ const sorters = {
 };
 
 /**
- * root: contenedor. opts: { q, collection, tags, brand, syncUrl, pageSize, onTitle }
+ * root: contenedor. opts: { q, collection, tags, brand, syncUrl, pageSize, onTitle, onChange }
+ * onChange(cats): se llama en cada cambio con las categorías marcadas ({ id, label, tags }), p. ej. para el título.
  */
 export async function mountExplorer(root, opts = {}) {
   const pageSize = opts.pageSize || CONFIG.pageSize;
@@ -261,11 +262,15 @@ export async function mountExplorer(root, opts = {}) {
     el.more.hidden = list.length <= S.shown;
     renderLists(); renderChips(); paintRange();
     if (opts.syncUrl) syncUrl();
+    opts.onChange?.([...S.cats].map(catOf).filter(Boolean));
   }
   function syncUrl() {
     const u = new URL(location.href), p = u.searchParams;
     ["cat", "talla", "marca", "min", "max", "stock", "sale", "sort"].forEach((k) => p.delete(k));
-    S.cats.forEach((c) => !(opts.tags?.length && c === key(opts.tags)) && p.append("cat", c));
+    // La categoría con la que se entró (?tag=Mujeres) se quita de la URL si el cliente la desmarca.
+    const entry = opts.tags?.length ? key(opts.tags) : null;
+    if (entry && !S.cats.has(entry)) p.delete("tag");
+    S.cats.forEach((c) => !(entry && c === entry && p.has("tag")) && p.append("cat", c));
     sortSizes(S.sizes).forEach((z) => p.append("talla", z));
     S.brands.forEach((b) => b !== opts.brand && p.append("marca", b));
     if (S.min != null) p.set("min", S.min); if (S.max != null) p.set("max", S.max);

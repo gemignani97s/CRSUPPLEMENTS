@@ -24,8 +24,17 @@ export async function init() {
   if (q) setTitle(t("catalog.results", { q }));
   else if (tags.length) setTitle(tagTitle(tags));
 
+  // El título sigue a las categorías marcadas: al quitar "Mujer" deja de decir Mujer.
+  let base = t("catalog.title"); // colección o marca con la que se entró, si hay
+  let cats = null;
+  const refresh = () => {
+    if (q) return;
+    if (cats?.length) setTitle(cats.map((c) => tagTitle(c.tags)).join(", "));
+    else if (cats) setTitle(base);
+  };
   await mountExplorer($("#shop"), {
     q, collection, tags, brand, syncUrl: true,
-    onTitle: (s) => { if (!q && !tags.length) setTitle(s); },
+    onTitle: (s) => { base = s; refresh(); },
+    onChange: (c) => { cats = c; refresh(); },
   });
 }
