@@ -166,6 +166,23 @@ export const CONFIG = {
     ] },
   ],
 
+  // ---------- Hombre / Mujer / Accesorios ----------
+  // Corrige en la tienda (sin tocar Shopify) las etiquetas de sexo que vienen mal:
+  //  - Los accesorios (gorras, mochilas, joyería, shakers...) solo salen en "Accesorios", no en Hombre ni Mujer,
+  //    salvo los de keepWomen / keepMen (unos pocos rosas para Mujer y negros para Hombre).
+  //  - YoungLA: los modelos "W123 ..." son de mujer y los "123 ..." de hombre (se les quita el otro sexo).
+  //  - force: handle → "Hombres" | "Mujeres" | "Unisex" para casos sueltos. notAccessory: ropa marcada como accesorio por error.
+  genderFix: {
+    accessoryTag: "Accesorios",
+    keepWomen: ["small-sleek-backpack-gymshark", "crossbody-bag-dfyne", "collegiate-mini-tote-bag-gymshark", "w6107-velocity-headband"],
+    keepMen: ["sport-cap-gymshark", "9106-batman-trucker-hats", "double-prong-lifting-belt-gymshark", "boxer-brief-3pk-gymshark-2"],
+    notAccessory: ["w5168-camo-bling-hoodie", "w2230-camo-cargo-joggers"],
+    force: { "midnight-black-snug-cover": "Hombres" },
+  },
+
+  // Filtro "Talla" del catálogo: orden de los botones (las tallas que no estén aquí salen al final).
+  sizeOrder: ["XS", "S", "M", "L", "XL", "2XL", "3XL", "Unitalla"],
+
   // ---------- Marcas ----------
   // Lo ideal: llenar el campo "Proveedor" (vendor) de cada producto en Shopify con su marca.
   // Mientras siga diciendo "Mi tienda", la marca se deduce del título usando esta lista.

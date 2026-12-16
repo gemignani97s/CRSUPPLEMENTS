@@ -388,6 +388,14 @@ a.mega__title:hover { color: var(--color-text); }
 .range__vals label { flex: 1; display: grid; gap: .2rem; font-size: .6875rem; color: var(--color-muted); }
 .range__vals .input, .input--sm { min-height: 38px; padding: .35rem .7rem; font-size: .875rem; }
 .price-presets { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .7rem; }
+/* Filtro de talla: botones en cuadrícula (se acomodan solos en celular y escritorio) */
+.size-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: .4rem; }
+.size-btn { font: inherit; font-size: .8125rem; font-weight: var(--fw-medium, 500); min-height: 40px; padding: .3rem .4rem; border: 1px solid var(--color-border); border-radius: 10px; background: var(--ctl-bg, var(--color-bg)); color: var(--color-text); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .15s, border-color .15s, color .15s; -webkit-tap-highlight-color: transparent; }
+.size-btn:hover:not(:disabled) { border-color: var(--color-text); }
+.size-btn.is-on { background: var(--color-text); color: var(--color-bg); border-color: var(--color-text); }
+.size-btn:disabled { opacity: .35; cursor: not-allowed; text-decoration: line-through; }
+.size-btn:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+@media (max-width: 640px) { .size-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); } .size-btn { min-height: 44px; font-size: .875rem; } }
 .chip--sm { min-height: 32px; padding: .2rem .75rem; margin: 0; font-size: .8125rem; background: var(--ctl-bg); }
 .chip--x span[aria-hidden] { opacity: .6; margin-left: .2rem; font-size: .7rem; }
 .f-list { display: grid; gap: .1rem; }

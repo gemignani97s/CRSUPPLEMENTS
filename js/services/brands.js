@@ -47,7 +47,7 @@ export function brandOf(p) {
 let indexPromise = null;
 export function getCatalogIndex() {
   if (indexPromise) return indexPromise;
-  indexPromise = swr("catalogIndex", async () => {
+  indexPromise = swr("catalogIndex2", async () => {
     const nodes = [];
     let after = null;
     for (let i = 0; i < 20; i++) { // tope de seguridad: 5,000 productos

@@ -1,4 +1,4 @@
-// Explorador de productos: filtros laterales (precio con histograma, categoría, marca, disponibilidad),
+// Explorador de productos: filtros laterales (precio con histograma, categoría, talla, marca, disponibilidad),
 // orden y cuadrícula. Filtra en el navegador sobre el catálogo ya descargado, así cada cambio es instantáneo.
 import { $, $$, esc, money } from "../utils/format.js";
 import { t, lang, currency, locale } from "../utils/i18n.js";
@@ -6,6 +6,7 @@ import { CONFIG } from "../config.js";
 import { getCatalogIndex, brandOf, brandSlug } from "../services/brands.js";
 import { getAllProducts } from "../services/products.js";
 import { productCard } from "./productCard.js";
+import { fixCategories, sizesOf, sortSizes } from "../services/categories.js";
 
 const BINS = 24;
 const L = (o) => o?.[lang] ?? o?.es ?? "";
@@ -51,6 +52,7 @@ export async function mountExplorer(root, opts = {}) {
   const S = {
     cats: new Set(sp.getAll("cat")),
     brands: new Set(sp.getAll("marca")),
+    sizes: new Set(sp.getAll("talla")),
     min: sp.get("min") ? Number(sp.get("min")) : null,
     max: sp.get("max") ? Number(sp.get("max")) : null,
     stock: sp.get("stock") === "1",
@@ -90,6 +92,8 @@ export async function mountExplorer(root, opts = {}) {
             <div class="price-presets"></div>
           </section>
           <section class="f-sec"><h3>${esc(t("filters.category"))}</h3><div class="f-list" data-list="cats"></div></section>
+          <section class="f-sec" data-size-sec hidden><h3 id="f-size-h">${esc(t("filters.size"))}</h3>
+            <div class="size-grid" data-list="sizes" role="group" aria-labelledby="f-size-h"></div></section>
           <section class="f-sec"><h3>${esc(t("filters.brand"))}</h3>
             <input class="input input--sm" type="search" data-brand-find placeholder="${esc(t("brands.find"))}" aria-label="${esc(t("brands.find"))}">
             <div class="f-list f-list--scroll" data-list="brands"></div></section>
@@ -118,7 +122,7 @@ export async function mountExplorer(root, opts = {}) {
   const el = {
     hist: $(".hist", root), rmin: $(".range__min", root), rmax: $(".range__max", root),
     nmin: $('[data-num="min"]', root), nmax: $('[data-num="max"]', root), presets: $(".price-presets", root),
-    cats: $('[data-list="cats"]', root), brands: $('[data-list="brands"]', root), bfind: $("[data-brand-find]", root),
+    cats: $('[data-list="cats"]', root), sizes: $('[data-list="sizes"]', root), sizeSec: $("[data-size-sec]", root), brands: $('[data-list="brands"]', root), bfind: $("[data-brand-find]", root),
     grid: $(".shop__grid", root), count: $(".shop__count", root), more: $("[data-more]", root),
     chips: $(".chips-active", root), sort: $("[data-sort]", root), apply: $("[data-apply]", root),
     badge: $("[data-active-count]", root), scrim: $(".shop__scrim", root), aside: $(".filters", root),
@@ -135,6 +139,7 @@ export async function mountExplorer(root, opts = {}) {
       all = r.nodes; if (r.title) opts.onTitle?.(r.title);
     } else all = await getCatalogIndex();
   } catch (e) { el.grid.innerHTML = `<p class="empty">${esc(t("error.load"))}</p>`; throw e; }
+  all.forEach(fixCategories);
   if (opts.brand) { const b = all.find((p) => brandSlug(brandOf(p) || "") === opts.brand); if (b) opts.onTitle?.(brandOf(b)); }
 
   CUR = all[0]?.priceRange.minVariantPrice.currencyCode || currency;
@@ -159,6 +164,7 @@ export async function mountExplorer(root, opts = {}) {
   const hasTags = (p, tags) => { let s = tagset.get(p); if (!s) tagset.set(p, (s = new Set(p.tags || []))); return tags.every((x) => s.has(x)); };
   function passes(p, skip) {
     if (skip !== "cats" && S.cats.size && ![...S.cats].some((id) => { const c = catOf(id); return c && hasTags(p, c.tags); })) return false;
+    if (skip !== "sizes" && S.sizes.size) { const z = sizesOf(p); if (![...S.sizes].some((x) => z.has(x))) return false; }
     if (skip !== "brands" && S.brands.size && !S.brands.has(brandSlug(brandOf(p) || "-"))) return false;
     if (skip !== "price") { const v = price(p); if (v < clampMin() || v > clampMax()) return false; }
     if (S.stock && !p.availableForSale) return false;
@@ -196,16 +202,29 @@ export async function mountExplorer(root, opts = {}) {
   all.forEach((p) => { const b = brandOf(p); if (b) brandTotals.set(b, (brandTotals.get(b) || 0) + 1); });
   const brandOrder = [...brandTotals.keys()].sort((a, b) => brandTotals.get(b) - brandTotals.get(a) || a.localeCompare(b));
   const body = $(".filters__body", root);
+  // Tallas que existen en lo que se está viendo (orden fijo: XS, S, M, L...)
+  const sizeList = sortSizes(new Set(all.flatMap((p) => [...sizesOf(p)])));
+  [...S.sizes].forEach((x) => !sizeList.includes(x) && S.sizes.delete(x));
+  el.sizeSec.hidden = !sizeList.length;
 
   function renderLists() {
     // Al reconstruir las listas se conserva el scroll del panel y de la lista de marcas (antes saltaba).
     const keep = [body.scrollTop, el.brands.scrollTop, el.cats.scrollTop];
-    const focus = document.activeElement?.closest?.(".f-list") ? document.activeElement.getAttribute("data-cat") ?? document.activeElement.getAttribute("data-brand") : null;
+    const ae = document.activeElement;
+    const focus = ae?.closest?.(".f-list, .size-grid") ? ae.getAttribute("data-cat") ?? ae.getAttribute("data-brand") ?? ae.getAttribute("data-size") : null;
     const forCats = all.filter((p) => passes(p, "cats"));
     const n = (c) => forCats.filter((p) => hasTags(p, c.tags)).length;
     el.cats.innerHTML = tree.map((c) => checkRow("cat", c.id, c.label, n(c), S.cats.has(c.id)) +
       c.kids.map((k) => checkRow("cat", k.id, k.label, n(k), S.cats.has(k.id), true)).join("")).join("") +
       flat.filter((c) => !tree.includes(c) && !tree.some((x) => x.kids.includes(c)) && S.cats.has(c.id)).map((c) => checkRow("cat", c.id, c.label, n(c), true)).join("");
+
+    if (sizeList.length) {
+      const forSizes = all.filter((p) => passes(p, "sizes"));
+      el.sizes.innerHTML = sizeList.map((z) => {
+        const n = forSizes.filter((p) => sizesOf(p).has(z)).length, on = S.sizes.has(z);
+        return `<button type="button" class="size-btn${on ? " is-on" : ""}" data-size="${esc(z)}" aria-pressed="${on}"${!n && !on ? " disabled" : ""} title="${esc(t("filters.sizeCount", { n }))}">${esc(z === "Unitalla" ? t("filters.oneSize") : z)}</button>`;
+      }).join("");
+    }
 
     const forBrands = all.filter((p) => passes(p, "brands"));
     const counts = new Map(brandOrder.map((b) => [b, 0]));
@@ -213,7 +232,7 @@ export async function mountExplorer(root, opts = {}) {
     const f = el.bfind.value.trim().toLowerCase();
     el.brands.innerHTML = [...counts].filter(([b]) => !f || b.toLowerCase().includes(f))
       .map(([b, c]) => checkRow("brand", brandSlug(b), b, c, S.brands.has(brandSlug(b)))).join("") || `<p class="f-empty">${esc(t("brands.empty"))}</p>`;
-    if (focus) $(`[data-cat="${CSS.escape(focus)}"], [data-brand="${CSS.escape(focus)}"]`, root)?.focus({ preventScroll: true });
+    if (focus) $(`[data-cat="${CSS.escape(focus)}"], [data-brand="${CSS.escape(focus)}"], [data-size="${CSS.escape(focus)}"]`, root)?.focus({ preventScroll: true });
     [body.scrollTop, el.brands.scrollTop, el.cats.scrollTop] = keep;
     renderHist(all.filter((p) => passes(p, "price")));
   }
@@ -221,6 +240,7 @@ export async function mountExplorer(root, opts = {}) {
   function renderChips() {
     const chips = [
       ...[...S.cats].map((id) => [`cat:${id}`, catOf(id)?.label || id]),
+      ...sortSizes(S.sizes).map((z) => [`size:${z}`, `${t("filters.size")}: ${z === "Unitalla" ? t("filters.oneSize") : z}`]),
       ...[...S.brands].map((b) => [`brand:${b}`, brandOf(all.find((p) => brandSlug(brandOf(p) || "") === b) || {}) || b]),
       ...(S.min != null || S.max != null ? [["price", `${money(clampMin(), cur())} – ${money(clampMax(), cur())}`]] : []),
       ...(S.stock ? [["stock", t("filters.inStock")]] : []),
@@ -244,8 +264,9 @@ export async function mountExplorer(root, opts = {}) {
   }
   function syncUrl() {
     const u = new URL(location.href), p = u.searchParams;
-    ["cat", "marca", "min", "max", "stock", "sale", "sort"].forEach((k) => p.delete(k));
+    ["cat", "talla", "marca", "min", "max", "stock", "sale", "sort"].forEach((k) => p.delete(k));
     S.cats.forEach((c) => !(opts.tags?.length && c === key(opts.tags)) && p.append("cat", c));
+    sortSizes(S.sizes).forEach((z) => p.append("talla", z));
     S.brands.forEach((b) => b !== opts.brand && p.append("marca", b));
     if (S.min != null) p.set("min", S.min); if (S.max != null) p.set("max", S.max);
     if (S.stock) p.set("stock", "1"); if (S.sale) p.set("sale", "1");
@@ -279,17 +300,24 @@ export async function mountExplorer(root, opts = {}) {
     else return;
     apply();
   });
+  el.sizes.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-size]"); if (!b || b.disabled) return;
+    const z = b.dataset.size;
+    S.sizes[S.sizes.has(z) ? "delete" : "add"](z);
+    apply();
+  });
   el.bfind.addEventListener("input", renderLists);
   el.chips.addEventListener("click", (e) => {
     const k = e.target.closest("[data-unset]")?.dataset.unset; if (!k) return;
     if (k.startsWith("cat:")) S.cats.delete(k.slice(4));
+    else if (k.startsWith("size:")) S.sizes.delete(k.slice(5));
     else if (k.startsWith("brand:")) S.brands.delete(k.slice(6));
     else if (k === "price") { S.min = S.max = null; }
     else { S[k] = false; $(`[data-flag="${k}"]`, root).checked = false; }
     apply();
   });
   $("[data-clear]", root).addEventListener("click", () => {
-    S.cats.clear(); S.brands.clear(); S.min = S.max = null; S.stock = S.sale = false;
+    S.cats.clear(); S.sizes.clear(); S.brands.clear(); S.min = S.max = null; S.stock = S.sale = false;
     $$("[data-flag]", root).forEach((x) => (x.checked = false)); el.bfind.value = "";
     apply();
   });

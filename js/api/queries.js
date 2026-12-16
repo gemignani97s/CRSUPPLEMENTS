@@ -6,6 +6,7 @@ const CARD = `fragment Card on Product {
   featuredImage { url(transform:{maxWidth:600}) altText }
   priceRange { minVariantPrice { amount currencyCode } }
   compareAtPriceRange { minVariantPrice { amount } }
+  options(first:3) { name optionValues { name } }
 }`;
 
 export const PRODUCTS = `${CARD}
