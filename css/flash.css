@@ -180,6 +180,6 @@
   .shop__bar:has(.flash-quick:not([hidden])) { flex-wrap: wrap; }
   .flash-quick { order: 10; flex: 1 1 100%; justify-content: center; }
 }
-@media (max-width: 379px) { .flash-fab__label { display: none; } } /* no choca con Recompensas en pantallas chicas */
+@media (max-width: 699px) { .flash-fab__label { display: none; } } /* en celular solo la flama, para no tapar contenido */
 /* En el inicio va justo debajo de la portada */
 #ventas-relampago { margin-block: clamp(1.75rem, 4vw, 3rem); }

@@ -77,9 +77,15 @@ export async function mountFlashBubble() {
     });
   }, { passive: true });
   // En el inicio la burbuja se oculta mientras la sección está a la vista.
-  const sec = onHome && $("#ventas-relampago");
-  if (sec && "IntersectionObserver" in window) {
-    new IntersectionObserver(([e]) => fab.classList.toggle("is-away", e.isIntersecting), { threshold: .25 }).observe(sec);
+  // En celular también mientras se ve la portada (si no, tapa al Best Seller).
+  if (onHome && "IntersectionObserver" in window) {
+    const mobile = matchMedia("(max-width: 699px)");
+    const seen = new Map();
+    const update = () => fab.classList.toggle("is-away", !!seen.get("sec") || (mobile.matches && !!seen.get("hero")));
+    const watch = (el, k, threshold) => el && new IntersectionObserver(([e]) => { seen.set(k, e.isIntersecting); update(); }, { threshold }).observe(el);
+    watch($("#ventas-relampago"), "sec", .25);
+    watch($(".hero"), "hero", .05);
+    mobile.addEventListener?.("change", update);
   }
 }
 
