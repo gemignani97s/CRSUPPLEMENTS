@@ -6,6 +6,18 @@
 import { json, adminQuery } from "../lib/shopify.mjs";
 
 const EMAIL = /^[^\s@"<>]{1,64}@[^\s@"<>]{1,190}\.[a-z]{2,24}$/i;
+// Correos que usan los bots de spam: dominios desechables y direcciones con el nombre de una tienda Shopify
+// (p. ej. "algo+8k2p6g-v1.myshopify.com@ilovemyemail.net"). Se responde "ok" para no darles pistas.
+const BAD_DOMAINS = new Set(["ilovemyemail.net", "mailinator.com", "guerrillamail.com", "sharklasers.com", "10minutemail.com",
+  "tempmail.com", "temp-mail.org", "yopmail.com", "trashmail.com", "getnada.com", "dispostable.com", "maildrop.cc",
+  "throwawaymail.com", "fakeinbox.com", "mailnesia.com", "mohmal.com", "emailondeck.com", "spamgourmet.com"]);
+const looksFake = (email) => {
+  const [user, domain] = email.split("@");
+  return /myshopify|shopify\.com/.test(user) || /myshopify\.com$/.test(domain) || BAD_DOMAINS.has(domain);
+};
+// Un humano tarda al menos un par de segundos entre que ve el formulario y lo envía.
+const MIN_MS = 2500, MAX_MS = 6 * 60 * 60 * 1000;
+
 const CONSENT = (now) => ({ marketingState: "SUBSCRIBED", marketingOptInLevel: "SINGLE_OPT_IN", consentUpdatedAt: now });
 
 // Límite de intentos por IP: lo aplica Netlify (config.rateLimit, abajo) y, de respaldo, esta memoria
@@ -36,8 +48,12 @@ export default async (req) => {
 
   const body = await req.json().catch(() => ({}));
   if (body.website) return json(200, { ok: true }); // campo trampa para bots: se ignora en silencio
+  // Tiempo en la página: si falta, es muy rápido o absurdo, es un bot que llama directo a la API.
+  const ms = Number(body.t);
+  if (!Number.isFinite(ms) || ms < MIN_MS || ms > MAX_MS) return json(200, { ok: true });
   const email = String(body.email || "").trim().toLowerCase();
   if (!EMAIL.test(email) || email.length > 254) return json(400, { error: "email" });
+  if (looksFake(email)) { console.warn("newsletter: correo bloqueado", email.split("@")[1]); return json(200, { ok: true }); }
   const locale = body.lang === "en" ? "en" : "es";
   const now = new Date().toISOString();
 

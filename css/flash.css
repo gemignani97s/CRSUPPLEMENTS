@@ -181,3 +181,5 @@
   .flash-quick { order: 10; flex: 1 1 100%; justify-content: center; }
 }
 @media (max-width: 379px) { .flash-fab__label { display: none; } } /* no choca con Recompensas en pantallas chicas */
+/* En el inicio va justo debajo de las categorías: menos espacio arriba */
+#ventas-relampago { margin-block: 1rem clamp(1.5rem, 4vw, 2.5rem); }

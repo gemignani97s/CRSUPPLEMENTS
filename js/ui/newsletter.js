@@ -6,6 +6,7 @@ const EMAIL = /^[^\s@"<>]+@[^\s@"<>]+\.[a-z]{2,}$/i;
 
 export function mountNewsletter(form) {
   if (!form) return;
+  const shownAt = Date.now(); // el servidor rechaza envíos hechos en menos de 2.5 s (bots)
   const input = $("input[type=email]", form), btn = $("button[type=submit]", form), msg = $(".nl__msg", form);
   const say = (key, kind) => { msg.textContent = key ? t(key) : ""; msg.dataset.kind = kind || ""; };
 
@@ -18,7 +19,7 @@ export function mountNewsletter(form) {
     try {
       const res = await fetch("/api/newsletter", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, lang, website: form.elements.website?.value || "" }),
+        body: JSON.stringify({ email, lang, website: form.elements.website?.value || "", t: Date.now() - shownAt }),
       });
       const j = await res.json().catch(() => ({}));
       if (res.ok && j.ok) {
