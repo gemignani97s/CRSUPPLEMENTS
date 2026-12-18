@@ -1,0 +1,50 @@
+/* Anuncio "10% en tu primera compra" (js/ui/welcomePopup.js) */
+.welcome { padding: 0; border: 0; background: transparent; max-width: min(440px, calc(100vw - 32px)); width: 100%; overflow: visible; color: var(--color-text); }
+.welcome::backdrop { background: rgba(0, 0, 0, .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.welcome__card {
+  position: relative; overflow: hidden; text-align: center;
+  padding: 2.25rem 1.75rem 1.5rem; border-radius: 28px;
+  background: var(--panel-bg); border: 1px solid var(--glass-edge);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .35);
+}
+.welcome__card::before { /* brillo rojo detrás del 10% */
+  content: ""; position: absolute; left: 50%; top: 38%; width: 420px; height: 300px; translate: -50% -50%;
+  background: radial-gradient(closest-side, rgba(189, 44, 47, .22), transparent); pointer-events: none;
+}
+.welcome__card > * { position: relative; }
+.welcome__x {
+  position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 36px; height: 36px;
+  border-radius: 50%; border: 0; background: var(--hover); color: var(--color-text); cursor: pointer;
+}
+.welcome__x:hover { background: var(--ctl-bg-hover); }
+.welcome__logo { display: block; height: 76px; width: auto; margin: 0 auto 1rem; object-fit: contain; }
+.welcome__eyebrow { margin: 0 0 .25rem; font-size: .8125rem; font-weight: var(--fw-semibold); letter-spacing: .12em; text-transform: uppercase; color: var(--color-muted); }
+.welcome__big { margin: 0; display: flex; flex-direction: column; align-items: center; line-height: .95; font-weight: var(--fw-bold); font-size: clamp(1.5rem, 6vw, 1.9rem); letter-spacing: -.02em; text-transform: uppercase; }
+.welcome__big span { font-size: clamp(4.5rem, 22vw, 6.5rem); letter-spacing: -.05em; color: var(--color-primary); }
+.welcome__sub { margin: .35rem 0 .9rem; font-size: 1.2rem; font-weight: var(--fw-bold); }
+.welcome__text { margin: 0 auto 1.25rem; max-width: 34ch; color: var(--color-muted); font-size: .95rem; line-height: 1.45; }
+.welcome__code { margin: -.25rem 0 1.25rem; }
+.welcome__code code { display: inline-block; padding: .55rem 1rem; border-radius: 12px; border: 1.5px dashed var(--color-primary); font: var(--fw-bold) 1.05rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; }
+.welcome__btns { display: grid; gap: .6rem; }
+.welcome__btns .btn { font-weight: var(--fw-bold); }
+.welcome__btns .btn--glass { background: var(--ctl-bg); border: 1px solid var(--glass-edge); }
+.welcome__later { margin-top: .75rem; padding: .4rem .8rem; border: 0; background: none; color: var(--color-muted); font: inherit; font-size: .9rem; text-decoration: underline; cursor: pointer; }
+.welcome__fine { margin: .75rem 0 0; font-size: .75rem; color: var(--color-muted); }
+
+.welcome[open] .welcome__card { animation: welcome-in .42s var(--ease) both; }
+.welcome[open]::backdrop { animation: welcome-fade .3s ease both; }
+@keyframes welcome-in { from { opacity: 0; transform: translateY(16px) scale(.96); } }
+@keyframes welcome-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .welcome[open] .welcome__card, .welcome[open]::backdrop { animation: none; } }
+
+/* Tarjeta en "Mi cuenta" */
+.acct-welcome { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1.25rem; padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; border-radius: var(--radius-card); border: 1.5px solid rgba(189, 44, 47, .35); }
+.acct-welcome__pct { font-size: 3rem; line-height: 1; font-weight: var(--fw-bold); letter-spacing: -.04em; color: var(--color-primary); }
+.acct-welcome h2 { margin: 0 0 .25rem; font-size: 1.15rem; font-weight: var(--fw-bold); }
+.acct-welcome p { margin: 0 0 .5rem; color: var(--color-muted); font-size: .9rem; }
+.acct-welcome code { display: inline-block; padding: .35rem .7rem; border-radius: 10px; border: 1.5px dashed var(--color-primary); font: var(--fw-bold) .95rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .05em; }
+@media (max-width: 640px) { .acct-welcome { grid-template-columns: auto 1fr; } .acct-welcome .btn { grid-column: 1 / -1; } }
+
+/* Aviso en el carrito */
+.welcome-cart { margin: 0; width: 100%; font-size: .8125rem; font-weight: var(--fw-semibold); color: var(--color-primary); }
+.welcome-cart button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }

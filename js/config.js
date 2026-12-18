@@ -35,6 +35,13 @@ export const CONFIG = {
     { key: "men", collection: "novedades-hombre" },
   ],
 
+  // ---------- Ventas relámpago ----------
+  // Colección MANUAL de Shopify: los productos que agregues ahí (en el orden que les des) salen en la sección del inicio,
+  // en la burbuja de flama y en el filtro de "Compra rápida". Colección vacía = todo se oculta solo.
+  // Cuenta regresiva: escribe la fecha de fin en la descripción de la colección en Shopify, p. ej. "Termina: 2026-12-24 23:59"
+  // (hora de Monterrey), o ponla aquí en endsAt ("2026-12-24T23:59:00-06:00"). Sin fecha = "Por tiempo limitado".
+  flashSale: { collection: "ventas-relampago", endsAt: "" },
+
   // Hero (portada): productos de la colección Best Seller con foto recortada sin fondo (assets/img/hero/*.webp).
   // Si un producto se agota o no existe, se omite. Para cambiarlos: pon el handle y su imagen sin fondo.
   hero: [
@@ -113,6 +120,12 @@ export const CONFIG = {
     signupBonus: 100,     // puntos de regalo con la primera compra pagada
     birthdayBonus: 200,   // puntos en su cumpleaños
   },
+
+  // ---------- 10% de bienvenida en la primera compra ----------
+  // Anuncio al abrir la página + cupón personal en "Mi cuenta" que el carrito aplica solo al pagar.
+  // El % real lo decide la función de Netlify (WELCOME_PERCENT, 10 por defecto): si lo cambias, cambia los dos.
+  // enabled: false = no sale el anuncio · snoozeDays: días sin volver a mostrarlo si lo cierran · delayMs: espera al abrir.
+  welcome: { enabled: true, percent: 10, url: "/api/welcome", snoozeDays: 3, delayMs: 1200 },
 
   // ---------- Página "Sobre nosotros" (nosotros.html) ----------
   // photos: fotos propias (Bel Cast, tienda, equipo). Ponlas en assets/img/nosotros/ y escribe aquí sus rutas.

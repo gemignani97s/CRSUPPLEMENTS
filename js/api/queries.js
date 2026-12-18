@@ -61,6 +61,7 @@ const CART = `fragment CartF on Cart {
   id checkoutUrl totalQuantity
   buyerIdentity { countryCode }
   cost { subtotalAmount { amount currencyCode } }
+  discountCodes { code applicable }
   lines(first:100) { nodes { id quantity merchandise { ... on ProductVariant {
     id title price { amount currencyCode }
     image { url(transform:{maxWidth:160}) }
@@ -79,5 +80,7 @@ export const CART_BUYER = `${CART} mutation($cartId:ID!,$countryCode:CountryCode
     cart { ...CartF } userErrors { message } } }`;
 export const CART_BUYER_CUSTOMER = `${CART} mutation($cartId:ID!,$countryCode:CountryCode!,$token:String!) {
   cartBuyerIdentityUpdate(cartId:$cartId, buyerIdentity:{countryCode:$countryCode, customerAccessToken:$token}) { cart { ...CartF } userErrors { message } } }`;
+export const CART_DISCOUNTS = `${CART} mutation($cartId:ID!,$codes:[String!]!) {
+  cartDiscountCodesUpdate(cartId:$cartId, discountCodes:$codes) { cart { ...CartF } userErrors { message } } }`;
 export const CART_REMOVE = `${CART} mutation($cartId:ID!,$lineIds:[ID!]!) {
   cartLinesRemove(cartId:$cartId, lineIds:$lineIds) { cart { ...CartF } userErrors { message } } }`;

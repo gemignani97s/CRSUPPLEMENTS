@@ -37,7 +37,7 @@ export function getProducts(opts = {}) {
     if (collection) {
       const d = await shopify(Q.COLLECTION_PRODUCTS, { handle: collection, first, after, sortKey, reverse });
       if (!d.collection) return { title: "", nodes: [], pageInfo: {} };
-      return { title: d.collection.title, ...d.collection.products };
+      return { title: d.collection.title, description: d.collection.description || "", ...d.collection.products };
     }
     if (q) return (await shopify(Q.SEARCH, { q, first, after })).products;
     return (await shopify(Q.PRODUCTS, { first, after, sortKey, reverse })).products;

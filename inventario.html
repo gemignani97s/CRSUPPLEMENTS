@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://cdn.shopify.com blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0a0b10">
+  <title>Inventario — CR Supplements</title>
+  <link rel="icon" type="image/png" href="img/logo.png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <script src="js/theme.js"></script>
+  <link rel="preload" href="assets/fonts/google-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/inventario.css">
+  <script type="module" src="js/pages/inventario.js"></script>
+</head>
+<body class="inv">
+  <!-- Entrada con contraseña -->
+  <section class="inv-login" id="login" hidden>
+    <form class="inv-card inv-login__box" id="loginForm" autocomplete="on">
+      <img src="img/logo.png" alt="CR Supplements" class="inv-login__logo" width="160" height="64">
+      <h1>Inventario</h1>
+      <p class="inv-muted">Apartado privado de la tienda.</p>
+      <input type="text" name="username" value="admin" autocomplete="username" hidden>
+      <label class="inv-field"><span>Contraseña</span>
+        <input type="password" name="password" id="password" autocomplete="current-password" required></label>
+      <button class="inv-btn inv-btn--primary inv-btn--block" type="submit">Entrar</button>
+      <p class="inv-error" id="loginError" role="alert"></p>
+    </form>
+  </section>
+
+  <div class="inv-app" id="app" hidden>
+    <header class="inv-top">
+      <a class="inv-top__brand" href="/" title="Ir a la tienda"><img src="img/logo.png" alt="CR Supplements" width="110" height="44"></a>
+      <nav class="inv-tabs" role="tablist">
+        <button class="inv-tab" role="tab" data-tab="scan" aria-selected="true">Escanear</button>
+        <button class="inv-tab" role="tab" data-tab="new" aria-selected="false">Producto nuevo</button>
+      </nav>
+      <button class="inv-btn inv-btn--ghost inv-btn--sm" id="logout" type="button">Salir</button>
+    </header>
+
+    <!-- ============ Escanear ============ -->
+    <main class="inv-main" id="tab-scan">
+      <div class="inv-modes" role="radiogroup" aria-label="Qué hacer al escanear">
+        <button class="inv-mode inv-mode--in" data-mode="in" role="radio" aria-checked="true"><b>+</b> Entrada</button>
+        <button class="inv-mode inv-mode--out" data-mode="out" role="radio" aria-checked="false"><b>−</b> Salida</button>
+        <button class="inv-mode inv-mode--look" data-mode="look" role="radio" aria-checked="false">Consultar</button>
+      </div>
+
+      <form class="inv-scan" id="scanForm" autocomplete="off">
+        <div class="inv-qty" id="qtyBox">
+          <button type="button" class="inv-qty__btn" data-step="-1" aria-label="Menos">−</button>
+          <input type="number" id="qty" min="1" max="999" value="1" inputmode="numeric" aria-label="Cantidad por escaneo">
+          <button type="button" class="inv-qty__btn" data-step="1" aria-label="Más">+</button>
+        </div>
+        <label class="inv-scan__field">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14M6 5v14M10 5v14M13 5v14M17 5v14M21 5v14M8 5v14M19 5v14" stroke="currentColor" stroke-width="1.4"/></svg>
+          <input id="scanInput" placeholder="Escanear código" inputmode="none" autocomplete="off" enterkeyhint="go" aria-label="Código de barras">
+        </label>
+        <button class="inv-btn inv-btn--primary" type="submit">Aplicar</button>
+      </form>
+      <p class="inv-hint" id="scanHint">El lector escribe el código y da Enter solo. Toca aquí para escribirlo a mano.</p>
+
+      <div id="scanResult" aria-live="polite"></div>
+
+      <section class="inv-history">
+        <div class="inv-history__head"><h2>Movimientos de hoy</h2><button class="inv-link" id="clearHistory" type="button">Limpiar lista</button></div>
+        <ul id="history" class="inv-list"></ul>
+      </section>
+    </main>
+
+    <!-- ============ Producto nuevo ============ -->
+    <main class="inv-main" id="tab-new" hidden>
+      <form id="newForm" class="inv-new" autocomplete="off" novalidate>
+        <section class="inv-card">
+          <h2>Datos del producto</h2>
+          <label class="inv-field" id="singleBarcode"><span>Código de barras</span>
+            <input name="barcode" placeholder="Escanéalo aquí" inputmode="none" data-scan></label>
+          <label class="inv-field"><span>Nombre *</span><input name="title" required maxlength="255" placeholder="Ej. Creatina Monohidratada 300 g"></label>
+          <label class="inv-field"><span>Marca</span><input name="vendor" list="brandList" maxlength="120" placeholder="Ej. Dymatize, Gymshark"></label>
+          <datalist id="brandList"></datalist>
+          <label class="inv-field"><span>Descripción</span><textarea name="description" rows="4" placeholder="Beneficios, modo de uso, materiales…"></textarea></label>
+          <div class="inv-row">
+            <label class="inv-field"><span>Precio *</span><input name="price" inputmode="decimal" placeholder="$0.00" required></label>
+            <label class="inv-field"><span>Precio antes <small>(opcional, sale tachado)</small></span><input name="compareAtPrice" inputmode="decimal" placeholder="$0.00"></label>
+          </div>
+          <label class="inv-field" id="singleQty"><span>Piezas que entran hoy</span><input name="quantity" type="number" min="0" value="1" inputmode="numeric"></label>
+        </section>
+
+        <section class="inv-card">
+          <div class="inv-card__head"><h2>Tallas, sabores o colores</h2>
+            <label class="inv-switch"><input type="checkbox" id="hasOptions"><span>Tiene opciones</span></label></div>
+          <div id="optionsBox" hidden>
+            <div class="inv-opt" data-opt="0">
+              <select class="inv-opt__name" aria-label="Tipo de opción"><option>Talla</option><option>Sabor</option><option>Color</option><option>Tamaño</option></select>
+              <div class="inv-chips inv-opt__quick"></div>
+              <div class="inv-opt__add"><input placeholder="Agregar otra (Enter)" aria-label="Agregar valor"></div>
+            </div>
+            <button class="inv-link" type="button" id="addOpt2">+ Agregar una segunda opción (por ejemplo, color)</button>
+            <div class="inv-opt" data-opt="1" hidden>
+              <select class="inv-opt__name" aria-label="Tipo de segunda opción"><option>Color</option><option>Sabor</option><option>Talla</option><option>Tamaño</option></select>
+              <div class="inv-chips inv-opt__quick"></div>
+              <div class="inv-opt__add"><input placeholder="Agregar valor (Enter)" aria-label="Agregar valor"></div>
+            </div>
+            <div class="inv-variants" id="variants"></div>
+          </div>
+        </section>
+
+        <section class="inv-card">
+          <h2>Fotos</h2>
+          <p class="inv-muted">La primera es la principal. Desde el celular puedes tomarlas con la cámara.</p>
+          <div class="inv-photos" id="photos">
+            <label class="inv-photos__add"><input type="file" id="photoInput" accept="image/*" multiple><span>+ Agregar fotos</span></label>
+          </div>
+        </section>
+
+        <section class="inv-card">
+          <h2>Dónde aparece</h2>
+          <h3>Categorías</h3>
+          <div class="inv-chips" id="tagChips"></div>
+          <label class="inv-field"><span>Otras etiquetas <small>(separadas por coma)</small></span><input name="tags" placeholder="Ej. Vegana, Sin azúcar"></label>
+          <h3>Colecciones</h3>
+          <input class="inv-search" id="colSearch" placeholder="Buscar colección" aria-label="Buscar colección">
+          <div class="inv-cols" id="collections"><p class="inv-muted">Cargando…</p></div>
+        </section>
+
+        <section class="inv-card inv-submit">
+          <label class="inv-switch"><input type="checkbox" id="draft"><span>Guardar como borrador (no se muestra en la tienda)</span></label>
+          <button class="inv-btn inv-btn--primary inv-btn--block inv-btn--lg" type="submit" id="createBtn">Crear producto en Shopify</button>
+          <p class="inv-error" id="newError" role="alert"></p>
+          <p class="inv-progress" id="newProgress" aria-live="polite"></p>
+        </section>
+      </form>
+      <div id="newDone" hidden></div>
+    </main>
+  </div>
+
+  <div class="inv-toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

@@ -16,6 +16,7 @@ export const RULES = {
   redeemValue: Number(process.env.REWARDS_REDEEM_VALUE || 50),       // …valen $50
   signupBonus: Number(process.env.REWARDS_SIGNUP || 100),
   birthdayBonus: Number(process.env.REWARDS_BIRTHDAY || 200),
+  welcomePercent: Number(process.env.WELCOME_PERCENT || 10),        // % de descuento en la primera compra (0 = apagado)
   maxRedeem: 10,
   historyMax: 100,
 };
@@ -48,6 +49,21 @@ export async function adminQuery(query, variables = {}) {
   return j.data;
 }
 
+// ---------- Cliente a partir de su token de la Customer Account API ----------
+// El navegador manda el token de su sesión; Shopify confirma quién es. Devuelve el gid del cliente o null.
+let capiUrl;
+export async function customerFromToken(token) {
+  if (!token) return null;
+  capiUrl ||= (await (await fetch(`https://${SHOP}/.well-known/customer-account-api`)).json()).graphql_api;
+  const res = await fetch(capiUrl, {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: token },
+    body: JSON.stringify({ query: "{ customer { id } }" }),
+  });
+  if (!res.ok) return null;
+  const j = await res.json();
+  return j.data?.customer?.id || null;
+}
+
 // ---------- Saldo e historial de un cliente ----------
 const READ = `query R($id: ID!) { customer(id: $id) { id
   points: metafield(namespace: "${NS}", key: "points") { value compareDigest }
@@ -69,6 +85,26 @@ export async function writeLoyalty(id, balance, digest, history, extra = []) {
     ...extra,
   ];
   const r = await adminQuery(SET, { m });
+  return r.metafieldsSet.userErrors;
+}
+
+// ---------- Descuento de bienvenida (primera compra) ----------
+// Metacampo del cliente loyalty.welcome (JSON): { status, code, discountId, percent, date, order }
+//   status: "creating" (apartado) · "ready" (cupón activo) · "used" (lo usó) · "expired" (pagó su primera compra sin usarlo)
+const W_READ = `query W($id: ID!) { customer(id: $id) { id numberOfOrders
+  welcome: metafield(namespace: "${NS}", key: "welcome") { value compareDigest } } }`;
+export async function readWelcome(customerId) {
+  const { customer } = await adminQuery(W_READ, { id: customerId });
+  if (!customer) return null;
+  let data = null;
+  try { data = JSON.parse(customer.welcome?.value || "null"); } catch {}
+  return { id: customer.id, orders: Number(customer.numberOfOrders || 0), data, digest: customer.welcome?.compareDigest ?? null, exists: !!customer.welcome };
+}
+// digest: undefined = escribe siempre · texto = solo si nadie lo cambió desde que se leyó
+export async function writeWelcome(customerId, data, digest) {
+  const m = { ownerId: customerId, namespace: NS, key: "welcome", type: "json", value: JSON.stringify(data) };
+  if (digest !== undefined) m.compareDigest = digest;
+  const r = await adminQuery(SET, { m: [m] });
   return r.metafieldsSet.userErrors;
 }
 

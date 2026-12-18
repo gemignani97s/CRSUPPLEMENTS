@@ -9,6 +9,7 @@ import { mountExplorer } from "../ui/explorer.js";
 import { mountNewsletter } from "../ui/newsletter.js";
 import { mountFindUs } from "../ui/findUs.js";
 import { mountReels } from "../ui/reels.js";
+import { mountFlashSection } from "../ui/flashSale.js";
 
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -22,6 +23,7 @@ export async function init() {
   mountNewsletter($("#nl-form"));
   mountFindUs($("#encuentranos"));
   mountReels($("#reels"));
+  mountFlashSection($("#ventas-relampago"));
 
   // Todo se pide a la vez (antes iba uno tras otro).
   const allP = getCatalogIndex();

@@ -1,19 +1,7 @@
 // CR Rewards: canje de puntos (POST /api/rewards/redeem).
 // El navegador manda el token del cliente (Customer Account API); aquí se verifica con Shopify y,
 // con la app "CR Rewards" (Admin API), se descuentan los puntos y se crea un cupón de un solo uso a su nombre.
-import { SHOP, RULES, json, adminQuery, readLoyalty, writeLoyalty } from "../lib/shopify.mjs";
-
-let capiUrl;
-async function customerId(token) {
-  capiUrl ||= (await (await fetch(`https://${SHOP}/.well-known/customer-account-api`)).json()).graphql_api;
-  const res = await fetch(capiUrl, {
-    method: "POST", headers: { "Content-Type": "application/json", Authorization: token },
-    body: JSON.stringify({ query: "{ customer { id } }" }),
-  });
-  if (!res.ok) return null;
-  const j = await res.json();
-  return j.data?.customer?.id || null;
-}
+import { RULES, json, adminQuery, readLoyalty, writeLoyalty, customerFromToken as customerId } from "../lib/shopify.mjs";
 
 const DISCOUNT = `mutation D($d: DiscountCodeBasicInput!) { discountCodeBasicCreate(basicCodeDiscount: $d) {
   codeDiscountNode { id } userErrors { field message } } }`;

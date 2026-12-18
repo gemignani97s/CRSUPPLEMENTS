@@ -3,6 +3,8 @@ import { initCart } from "./services/cart.js";
 import { t } from "./utils/i18n.js";
 import { initQuickAdd } from "./ui/quickAdd.js";
 import { initSmoothScroll } from "./ui/smoothScroll.js";
+import { initWelcomePopup } from "./ui/welcomePopup.js";
+import { mountFlashBubble } from "./ui/flashSale.js";
 import "./integrations/index.js";
 
 const pages = {
@@ -19,6 +21,8 @@ renderLayout();
 initCart();
 initQuickAdd();
 initSmoothScroll();
+initWelcomePopup();
+mountFlashBubble();
 const page = document.body.dataset.page;
 pages[page]?.().then((m) => m.init()).catch((e) => {
   console.error(e);

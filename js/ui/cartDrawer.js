@@ -2,6 +2,17 @@ import { $, $$, money, esc } from "../utils/format.js";
 import { t } from "../utils/i18n.js";
 import { pointsFor } from "../services/rewards.js";
 import { onCartChange, updateLine, removeLine, goToCheckout } from "../services/cart.js";
+import { isSignedIn, signIn } from "../services/customerAuth.js";
+import { welcomeOn, welcomePercent, welcomeDoneHere, cachedWelcome } from "../services/welcome.js";
+
+// Aviso del 10% de bienvenida: invitado → "inicia sesión"; con sesión y cupón activo → "se aplica al pagar".
+function welcomeLine() {
+  if (!welcomeOn()) return "";
+  const n = welcomePercent();
+  if (isSignedIn()) return cachedWelcome()?.status === "ready" ? `<p class="welcome-cart">✓ ${esc(t("welcome.cartIn", { n }))}</p>` : "";
+  if (welcomeDoneHere()) return "";
+  return `<p class="welcome-cart">${esc(t("welcome.cartOut", { n }))} <button type="button" data-welcome-signin>${esc(t("welcome.cartSignIn"))}</button></p>`;
+}
 
 let lastFocus = null;
 export function openCart() {
@@ -59,8 +70,10 @@ function render(cart) {
   $("#cart-foot").innerHTML = lines.length ? `
     <div class="subtotal"><span>${esc(t("cart.subtotal"))}</span><strong>${money(cart.cost.subtotalAmount.amount, cart.cost.subtotalAmount.currencyCode)}</strong></div>
     ${pointsFor(cart.cost.subtotalAmount.amount) ? `<p class="earn earn--cart">★ ${esc(t("rewards.cartLine", { n: pointsFor(cart.cost.subtotalAmount.amount) }))} · <a href="recompensas.html">${esc(t("rewards.more"))}</a></p>` : ""}
+    ${welcomeLine()}
     <button class="btn btn--primary btn--block" id="checkout" type="button">${esc(t("cart.checkout"))}</button>` : "";
   $("#checkout")?.addEventListener("click", goToCheckout);
+  $("[data-welcome-signin]")?.addEventListener("click", () => signIn(location.pathname + location.search));
 
   $$(".line").forEach((el) => el.addEventListener("click", (e) => {
     const act = e.target.dataset.act; if (!act) return;

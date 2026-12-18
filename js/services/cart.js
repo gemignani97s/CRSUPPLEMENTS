@@ -4,6 +4,7 @@ import { emit } from "../utils/hooks.js";
 import { store } from "../utils/storage.js";
 import { country } from "../utils/i18n.js";
 import { isSignedIn, customerQuery, session } from "./customerAuth.js";
+import { welcomeOn, claimWelcome } from "./welcome.js";
 
 const KEY = "cartId";
 let cart = null;
@@ -67,5 +68,15 @@ export async function goToCheckout() {
       if (token) apply((await shopify(Q.CART_BUYER_CUSTOMER, { cartId: cart.id, countryCode: country, token })).cartBuyerIdentityUpdate);
     }
   } catch (e) { console.warn("checkout sin sesión:", e); }
+  // 10% de bienvenida: si es su primera compra, su cupón personal se agrega solo (se suma a los códigos que ya tenga).
+  if (isSignedIn() && welcomeOn()) {
+    try {
+      const w = await claimWelcome();
+      const have = (cart.discountCodes || []).map((d) => d.code);
+      if (w?.status === "ready" && w.code && !have.some((c) => c.toUpperCase() === w.code.toUpperCase())) {
+        apply((await shopify(Q.CART_DISCOUNTS, { cartId: cart.id, codes: [...have, w.code] })).cartDiscountCodesUpdate);
+      }
+    } catch (e) { console.warn("bienvenida:", e); }
+  }
   location.href = cart.checkoutUrl;
 }

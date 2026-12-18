@@ -7,6 +7,7 @@ import { getCatalogIndex, brandOf, brandSlug } from "../services/brands.js";
 import { getAllProducts } from "../services/products.js";
 import { productCard } from "./productCard.js";
 import { fixCategories, sizesOf, sortSizes } from "../services/categories.js";
+import { getFlashHandles, FLAME_SVG } from "./flashSale.js";
 
 const BINS = 24;
 const L = (o) => o?.[lang] ?? o?.es ?? "";
@@ -58,6 +59,7 @@ export async function mountExplorer(root, opts = {}) {
     max: sp.get("max") ? Number(sp.get("max")) : null,
     stock: sp.get("stock") === "1",
     sale: sp.get("sale") === "1",
+    flash: sp.get("relampago") === "1",
     sort: SORTS.includes(sp.get("sort")) ? sp.get("sort") : "featured",
     shown: pageSize,
   };
@@ -78,6 +80,9 @@ export async function mountExplorer(root, opts = {}) {
           <button type="button" class="btn btn--icon filters__close" data-close-filters aria-label="${esc(t("filters.close"))}">✕</button>
         </div>
         <div class="filters__body">
+          <section class="f-sec f-flash" data-flash-sec hidden>
+            <label class="switch"><input type="checkbox" data-flag="flash"><span></span><b class="f-flash__label">${FLAME_SVG("ffl")}${esc(t("filters.flash"))}</b></label>
+          </section>
           <section class="f-sec">
             <h3>${esc(t("filters.price"))}</h3>
             <div class="hist" aria-hidden="true"></div>
@@ -110,6 +115,7 @@ export async function mountExplorer(root, opts = {}) {
           <button type="button" class="btn filters-toggle" data-open-filters aria-controls="filters">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
             <span>${esc(t("filters.title"))}</span><span class="badge" data-active-count hidden></span></button>
+          <button type="button" class="flash-quick" data-flash-quick aria-pressed="false" hidden>${FLAME_SVG("fq")}<span>${esc(t("filters.flash"))}</span><span class="flash-quick__n"></span></button>
           <p class="shop__count" aria-live="polite"></p>
           <label class="sort"><span class="sr-only">${esc(t("filters.sort"))}</span>
             <select class="input input--sm" data-sort>${SORTS.map((s) => `<option value="${s}">${esc(t("sort." + s))}</option>`).join("")}</select></label>
@@ -131,8 +137,11 @@ export async function mountExplorer(root, opts = {}) {
   el.sort.value = S.sort;
   $('[data-flag="stock"]', root).checked = S.stock;
   $('[data-flag="sale"]', root).checked = S.sale;
+  $('[data-flag="flash"]', root).checked = S.flash;
+  const flashBtn = $("[data-flash-quick]", root), flashSec = $("[data-flash-sec]", root);
 
   // ----- Datos -----
+  const flashP = getFlashHandles().catch(() => new Set());
   let all;
   try {
     if (opts.collection || opts.q) {
@@ -141,6 +150,12 @@ export async function mountExplorer(root, opts = {}) {
     } else all = await getCatalogIndex();
   } catch (e) { el.grid.innerHTML = `<p class="empty">${esc(t("error.load"))}</p>`; throw e; }
   all.forEach(fixCategories);
+  // Ventas relámpago (colección manual de Shopify): el filtro solo aparece si alguno de estos productos está en ella.
+  const flashSet = await flashP;
+  const isFlash = (p) => flashSet.has(p.handle);
+  const flashN = all.filter(isFlash).length;
+  flashBtn.hidden = flashSec.hidden = !flashN;
+  if (!flashN) S.flash = false;
   if (opts.brand) { const b = all.find((p) => brandSlug(brandOf(p) || "") === opts.brand); if (b) opts.onTitle?.(brandOf(b)); }
 
   CUR = all[0]?.priceRange.minVariantPrice.currencyCode || currency;
@@ -170,6 +185,7 @@ export async function mountExplorer(root, opts = {}) {
     if (skip !== "price") { const v = price(p); if (v < clampMin() || v > clampMax()) return false; }
     if (S.stock && !p.availableForSale) return false;
     if (S.sale && !onSale(p)) return false;
+    if (skip !== "flash" && S.flash && !isFlash(p)) return false;
     return true;
   }
 
@@ -246,8 +262,9 @@ export async function mountExplorer(root, opts = {}) {
       ...(S.min != null || S.max != null ? [["price", `${money(clampMin(), cur())} – ${money(clampMax(), cur())}`]] : []),
       ...(S.stock ? [["stock", t("filters.inStock")]] : []),
       ...(S.sale ? [["sale", t("filters.onSale")]] : []),
+      ...(S.flash ? [["flash", `🔥 ${t("filters.flash")}`]] : []),
     ];
-    el.chips.innerHTML = chips.map(([k, label]) => `<button type="button" class="chip chip--sm chip--x" data-unset="${esc(k)}">${esc(label)} <span aria-hidden="true">✕</span><span class="sr-only">${esc(t("filters.remove"))}</span></button>`).join("");
+    el.chips.innerHTML = chips.map(([k, label]) => `<button type="button" class="chip chip--sm chip--x${k === "flash" ? " chip--flash" : ""}" data-unset="${esc(k)}">${esc(label)} <span aria-hidden="true">✕</span><span class="sr-only">${esc(t("filters.remove"))}</span></button>`).join("");
     el.badge.textContent = chips.length; el.badge.hidden = !chips.length;
   }
 
@@ -261,12 +278,15 @@ export async function mountExplorer(root, opts = {}) {
     el.grid.innerHTML = list.length ? list.slice(0, S.shown).map(productCard).join("") : `<p class="empty">${esc(t("filters.none"))}</p>`;
     el.more.hidden = list.length <= S.shown;
     renderLists(); renderChips(); paintRange();
+    flashBtn.setAttribute("aria-pressed", String(S.flash));
+    $('[data-flag="flash"]', root).checked = S.flash;
+    flashBtn.querySelector(".flash-quick__n").textContent = all.filter((p) => isFlash(p) && passes(p, "flash")).length;
     if (opts.syncUrl) syncUrl();
     opts.onChange?.([...S.cats].map(catOf).filter(Boolean));
   }
   function syncUrl() {
     const u = new URL(location.href), p = u.searchParams;
-    ["cat", "talla", "marca", "min", "max", "stock", "sale", "sort"].forEach((k) => p.delete(k));
+    ["cat", "talla", "marca", "min", "max", "stock", "sale", "relampago", "sort"].forEach((k) => p.delete(k));
     // La categoría con la que se entró (?tag=Mujeres) se quita de la URL si el cliente la desmarca.
     const entry = opts.tags?.length ? key(opts.tags) : null;
     if (entry && !S.cats.has(entry)) p.delete("tag");
@@ -274,7 +294,7 @@ export async function mountExplorer(root, opts = {}) {
     sortSizes(S.sizes).forEach((z) => p.append("talla", z));
     S.brands.forEach((b) => b !== opts.brand && p.append("marca", b));
     if (S.min != null) p.set("min", S.min); if (S.max != null) p.set("max", S.max);
-    if (S.stock) p.set("stock", "1"); if (S.sale) p.set("sale", "1");
+    if (S.stock) p.set("stock", "1"); if (S.sale) p.set("sale", "1"); if (S.flash) p.set("relampago", "1");
     if (S.sort !== "featured") p.set("sort", S.sort);
     history.replaceState(null, "", u);
   }
@@ -312,6 +332,7 @@ export async function mountExplorer(root, opts = {}) {
     apply();
   });
   el.bfind.addEventListener("input", renderLists);
+  flashBtn.addEventListener("click", () => { S.flash = !S.flash; apply(); });
   el.chips.addEventListener("click", (e) => {
     const k = e.target.closest("[data-unset]")?.dataset.unset; if (!k) return;
     if (k.startsWith("cat:")) S.cats.delete(k.slice(4));
@@ -322,7 +343,7 @@ export async function mountExplorer(root, opts = {}) {
     apply();
   });
   $("[data-clear]", root).addEventListener("click", () => {
-    S.cats.clear(); S.sizes.clear(); S.brands.clear(); S.min = S.max = null; S.stock = S.sale = false;
+    S.cats.clear(); S.sizes.clear(); S.brands.clear(); S.min = S.max = null; S.stock = S.sale = S.flash = false;
     $$("[data-flag]", root).forEach((x) => (x.checked = false)); el.bfind.value = "";
     apply();
   });

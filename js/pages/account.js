@@ -5,6 +5,7 @@ import { t, currency, locale } from "../utils/i18n.js";
 import { rules, valueOf, rewardsOn } from "../services/rewards.js";
 import { authEnabled, isSignedIn, handleCallback, signIn, signOut, customerQuery, rememberName } from "../services/customerAuth.js";
 import { loyaltyFrom, loyaltyMetafield, redeemPoints, saveBirthday } from "../services/loyalty.js";
+import { welcomeOn, welcomePercent, cachedWelcome, claimWelcome } from "../services/welcome.js";
 
 const ADDR = `id firstName lastName company address1 address2 city zoneCode territoryCode zip phoneNumber formatted(withName: true)`;
 
@@ -99,6 +100,33 @@ function render(box) {
   box.innerHTML = signedIn(state.customer, state.name);
   bind(box);
   if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  fillWelcome(box);
+}
+
+// ---------- 10% de bienvenida (primera compra) ----------
+// Si aún no tiene pedidos, se le crea (o se recupera) su cupón personal y se muestra arriba de todo.
+async function fillWelcome(box) {
+  const slot = $("[data-welcome-slot]", box);
+  if (!slot || !welcomeOn() || (state.customer?.orders?.nodes || []).length) return;
+  let w = cachedWelcome();
+  if (w?.status !== "ready") {
+    try { w = await claimWelcome(); } catch (e) { console.warn("bienvenida:", e); return; }
+  }
+  if (w?.status !== "ready" || !w.code || !slot.isConnected) return;
+  const n = w.percent || welcomePercent();
+  slot.innerHTML = `
+    <section class="acct-welcome glass" id="bienvenida" aria-labelledby="wl-h">
+      <div class="acct-welcome__pct">${n}%</div>
+      <div>
+        <h2 id="wl-h">${esc(t("welcome.acctTitle"))}</h2>
+        <p>${esc(t("welcome.acctText", { n }))}</p>
+        <code>${esc(w.code)}</code>
+      </div>
+      <a class="btn btn--primary" href="catalogo.html">${esc(t("welcome.shop"))}</a>
+    </section>`;
+  let focus = location.hash === "#bienvenida";
+  try { focus ||= !!sessionStorage.getItem("crs.welcomeFocus"); sessionStorage.removeItem("crs.welcomeFocus"); } catch {}
+  if (focus) slot.scrollIntoView({ block: "center" });
 }
 
 function bind(box) {
@@ -154,6 +182,7 @@ function signedIn(c, name) {
       </nav>
     </section>
 
+    <div data-welcome-slot></div>
     <div class="acct-grid">
       ${rewardsOn() ? `
       <section class="acct-points glass" aria-labelledby="pts-h">

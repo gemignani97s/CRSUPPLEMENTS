@@ -26,11 +26,13 @@
   <link rel="stylesheet" href="/css/variables.css">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/welcome.css">
   <link rel="stylesheet" href="/css/home.css">
   <link rel="stylesheet" href="/css/studio.css">
   <link rel="stylesheet" href="/css/leaflet.css">
   <link rel="stylesheet" href="/css/findus.css">
   <link rel="stylesheet" href="/css/reels.css">
+  <link rel="stylesheet" href="/css/flash.css">
   <link rel="icon" type="image/png" href="img/logo.png">
   <!-- modulepreload:start -->
   <link rel="modulepreload" href="/js/main.js">
@@ -46,6 +48,7 @@
   <link rel="modulepreload" href="/js/api/queries.js">
   <link rel="modulepreload" href="/js/utils/hooks.js">
   <link rel="modulepreload" href="/js/services/customerAuth.js">
+  <link rel="modulepreload" href="/js/services/welcome.js">
   <link rel="modulepreload" href="/js/services/brands.js">
   <link rel="modulepreload" href="/js/utils/swr.js">
   <link rel="modulepreload" href="/js/ui/cartDrawer.js">
@@ -54,11 +57,13 @@
   <link rel="modulepreload" href="/js/services/products.js">
   <link rel="modulepreload" href="/js/ui/quickAdd.js">
   <link rel="modulepreload" href="/js/ui/smoothScroll.js">
+  <link rel="modulepreload" href="/js/ui/welcomePopup.js">
+  <link rel="modulepreload" href="/js/ui/flashSale.js">
+  <link rel="modulepreload" href="/js/ui/productCard.js">
   <link rel="modulepreload" href="/js/integrations/index.js">
   <link rel="modulepreload" href="/js/integrations/analytics.js">
   <link rel="modulepreload" href="/js/pages/home.js">
   <link rel="modulepreload" href="/js/ui/studio.js">
-  <link rel="modulepreload" href="/js/ui/productCard.js">
   <link rel="modulepreload" href="/js/ui/explorer.js">
   <link rel="modulepreload" href="/js/services/categories.js">
   <link rel="modulepreload" href="/js/ui/newsletter.js">
@@ -138,6 +143,9 @@
       </div>
       <div class="rail" id="featured"></div>
     </section>
+
+    <!-- VENTAS RELÁMPAGO: colección manual de Shopify (CONFIG.flashSale). Se oculta si está vacía -->
+    <section class="flash" id="ventas-relampago" aria-labelledby="flash-title" hidden></section>
 
     <!-- COMPRA RÁPIDA con filtros -->
     <section class="container quick-shop" id="compra-rapida" aria-labelledby="qs-title">
