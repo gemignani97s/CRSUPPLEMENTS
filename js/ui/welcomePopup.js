@@ -71,11 +71,11 @@ async function show(ready) {
     try { sessionStorage.setItem("crs.welcomeFocus", "1"); } catch {}
     signIn("cuenta.html");
   }));
-  d.addEventListener("close", () => {
-    if (ready) store.set(SEEN, "1");
-    else store.set(SNOOZE, String(Date.now() + (W.snoozeDays ?? 3) * 864e5));
-    d.remove();
-  });
+  d.addEventListener("close", () => d.remove());
+  // Se marca como visto en cuanto aparece (no al cerrarlo): sus botones cambian de página
+  // y entonces el cierre nunca ocurre, y el anuncio volvía a salir en cada página.
+  if (ready) store.set(SEEN, "1");
+  else store.set(SNOOZE, String(Date.now() + (W.snoozeDays ?? 3) * 864e5));
   d.showModal();
   d.querySelector(".btn")?.focus({ preventScroll: true });
 }
