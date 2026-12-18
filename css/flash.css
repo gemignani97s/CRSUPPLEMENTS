@@ -25,7 +25,7 @@
 
 /* ---------- Burbuja flotante ---------- */
 .flash-fab {
-  position: fixed; right: max(1rem, env(safe-area-inset-right, 0px)); bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); z-index: 28;
+  position: fixed; right: max(1rem, env(safe-area-inset-right, 0px)); top: calc(var(--header-h) + 1.5rem); z-index: 19; /* arriba a la derecha, debajo del menú */
   display: inline-flex; align-items: center; gap: .35rem; color: #fff; text-decoration: none;
   animation: flash-fab-in .6s var(--ease) .8s both; transition: opacity .3s, transform .3s var(--ease);
 }
@@ -50,8 +50,8 @@
 .flash-fab:hover .flash-fab__flame, .flash-fab:focus-visible .flash-fab__flame { transform: translateY(-3px) scale(1.06); }
 .flash-fab:focus-visible { outline: 2px solid var(--fire-amber); outline-offset: 4px; border-radius: 16px; }
 .flash-fab.is-mini:not(:hover):not(:focus-visible) .flash-fab__label { max-width: 0; padding-inline: 0; opacity: 0; }
-.flash-fab.is-away { opacity: 0; transform: translateY(16px) scale(.9); pointer-events: none; }
-@keyframes flash-fab-in { from { opacity: 0; transform: translateY(24px) scale(.85); } }
+.flash-fab.is-away { opacity: 0; transform: translateY(-16px) scale(.9); pointer-events: none; }
+@keyframes flash-fab-in { from { opacity: 0; transform: translateY(-24px) scale(.85); } }
 @media (max-width: 699px) {
   .flash-fab__flame { width: 50px; height: 62px; }
   .flash-fab__label { font-size: .8125rem; padding: .5rem .8rem; }
@@ -181,5 +181,5 @@
   .flash-quick { order: 10; flex: 1 1 100%; justify-content: center; }
 }
 @media (max-width: 379px) { .flash-fab__label { display: none; } } /* no choca con Recompensas en pantallas chicas */
-/* En el inicio va justo debajo de las categorías: menos espacio arriba */
-#ventas-relampago { margin-block: 1rem clamp(1.5rem, 4vw, 2.5rem); }
+/* En el inicio va justo debajo de la portada */
+#ventas-relampago { margin-block: clamp(1.75rem, 4vw, 3rem); }
