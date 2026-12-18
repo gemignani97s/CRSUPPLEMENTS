@@ -90,7 +90,9 @@ export async function init() {
 async function load(box) {
   const { namespace: ns, key } = loyaltyMetafield();
   const { customer } = await customerQuery(QUERY, { n: 20, ns, key });
-  const name = customer.firstName || customer.displayName?.split(" ")[0] || customer.emailAddress?.emailAddress?.split("@")[0] || "";
+  // Sin nombre, Shopify pone el correo como displayName: se usa solo lo que va antes de la @ (si no, el saludo no cabe en el celular).
+  const raw = customer.firstName || customer.displayName?.split(" ")[0] || customer.emailAddress?.emailAddress || "";
+  const name = raw.split("@")[0];
   rememberName(name);
   state = { customer, name };
   render(box);
@@ -198,7 +200,7 @@ function signedIn(c, name) {
         <h2 id="pf-h">${esc(t("acct.profile"))}</h2>
         <div data-view>
           <dl>
-            ${row(t("acct.name"), [c.firstName, c.lastName].filter(Boolean).join(" ") || c.displayName)}
+            ${row(t("acct.name"), [c.firstName, c.lastName].filter(Boolean).join(" ") || (c.displayName?.includes("@") ? "" : c.displayName))}
             ${row(t("acct.email"), c.emailAddress?.emailAddress)}
             ${row(t("acct.phone"), c.phoneNumber?.phoneNumber)}
             ${rewardsOn() ? row(t("acct.birthday"), c.birthday?.value ? bday(c.birthday.value) : t("acct.birthdayAdd", { n: rules.birthdayBonus || 0 })) : ""}

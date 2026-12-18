@@ -80,3 +80,7 @@ button.acct-link:disabled { opacity: .5; cursor: progress; }
 .acct-toast.is-on { transform: translate(-50%, 0); opacity: 1; }
 @media (max-width: 799px) { .acct-toast { bottom: calc(5rem + env(safe-area-inset-bottom)); } }
 @media (prefers-reduced-motion: reduce) { .acct-order__detail, .acct-coupon { animation: none; } .acct-toast { transition: none; } }
+
+/* Textos largos (correos, códigos) no deben ensanchar la página en el celular */
+.acct-top, .acct-hello, .acct-grid > *, .acct-profile dl, .acct-profile dd, .acct-welcome > * { min-width: 0; }
+.acct-hello h1, .acct-profile dd, .acct-welcome code, .acct-codes code { overflow-wrap: anywhere; }
