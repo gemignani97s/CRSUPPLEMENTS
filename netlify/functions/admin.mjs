@@ -3,8 +3,11 @@
 //   read_products, write_products, read_inventory, write_inventory, read_locations,
 //   read_publications, write_publications, write_files
 // Opcional: SHOPIFY_LOCATION_ID (gid://shopify/Location/...) si algún día hay más de una sucursal.
+// Mercado Libre (acciones ml-*): ver netlify/lib/mercadolibre.mjs. Cada movimiento del escáner también se manda a Mercado Libre.
 import { json, adminQuery } from "../lib/shopify.mjs";
 import { validToken, sameOrigin } from "../lib/admin-auth.mjs";
+import { Fail, userErrors, location, adjustStock } from "../lib/inventory.mjs";
+import * as ML from "../lib/mercadolibre.mjs";
 
 const IMG = `preview { image { url(transform: { maxWidth: 240 }) } }`;
 const q = (s) => String(s).replace(/["\\]/g, "").trim();
@@ -12,21 +15,6 @@ const money = (v) => { const n = Number(String(v ?? "").replace(/[$,\s]/g, ""));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const toHtml = (t) => String(t || "").trim().split(/\n{2,}/).filter(Boolean)
   .map((p) => `<p>${esc(p.trim()).replace(/\n/g, "<br>")}</p>`).join("");
-
-class Fail extends Error { constructor(status, body) { super(body.error); this.status = status; this.body = body; } }
-const userErrors = (errs) => { if (errs?.length) throw new Fail(400, { error: "shopify", detail: errs.map((e) => e.message).join(" · ") }); };
-
-// ---------- Sucursal (una sola: Av. Simón Bolívar) ----------
-let loc = null;
-async function location() {
-  if (loc) return loc;
-  if (process.env.SHOPIFY_LOCATION_ID) return (loc = { id: process.env.SHOPIFY_LOCATION_ID, name: "" });
-  const { locations } = await adminQuery(`{ locations(first: 10) { nodes { id name isActive } } }`);
-  const list = locations.nodes.filter((l) => l.isActive);
-  loc = list.find((l) => /bol[ií]var/i.test(l.name)) || list[0];
-  if (!loc) throw new Fail(500, { error: "no-location" });
-  return loc;
-}
 
 const VARIANT = `id title barcode sku price
   selectedOptions { name value }
@@ -48,7 +36,17 @@ async function findByCode(code) {
   const { productVariants } = await adminQuery(`query L($q: String!, $loc: ID!) { productVariants(first: 10, query: $q) { nodes { ${VARIANT} } } }`,
     { q: `barcode:"${c}" OR sku:"${c}"`, loc: (await location()).id });
   // La búsqueda de Shopify puede traer parecidos: se deja solo el código exacto.
-  return productVariants.nodes.filter((v) => v.barcode === c || v.sku === c).map(shapeVariant);
+  return withMl(productVariants.nodes.filter((v) => v.barcode === c || v.sku === c).map(shapeVariant));
+}
+
+// Agrega a cada variante sus publicaciones de Mercado Libre vinculadas (si la cuenta está conectada).
+async function withMl(list) {
+  if (!ML.mlReady() || !list.length) return list;
+  try {
+    const s = await ML.readState();
+    if (!s.auth?.refresh) return list;
+    return list.map((v) => ({ ...v, ml: ML.linksFor(s, v.inventoryItemId).map((l) => ({ item: l.i, variation: l.v || null })) }));
+  } catch (e) { console.warn("ml links", e.message); return list; }
 }
 
 // ---------- Acciones ----------
@@ -72,33 +70,17 @@ const actions = {
     const { products } = await adminQuery(`query S($q: String!, $loc: ID!) { products(first: 8, query: $q, sortKey: RELEVANCE) {
         nodes { variants(first: 30) { nodes { ${VARIANT} } } } } }`,
       { q: text.replace(/[*():]/g, " ").split(/\s+/).filter(Boolean).map((w) => `title:*${w}*`).join(" AND "), loc: (await location()).id });
-    return { matches: products.nodes.flatMap((p) => p.variants.nodes).map(shapeVariant) };
+    return { matches: await withMl(products.nodes.flatMap((p) => p.variants.nodes).map(shapeVariant)) };
   },
 
-  // Suma o resta stock "disponible" en la sucursal.
+  // Suma o resta stock "disponible" en la sucursal y pone la misma cantidad en Mercado Libre.
   async adjust(body) {
-    const delta = Math.trunc(Number(body.delta));
     const item = String(body.inventoryItemId || "");
-    if (!item.startsWith("gid://shopify/InventoryItem/") || !delta || Math.abs(delta) > 9999) throw new Fail(400, { error: "input" });
-    const l = await location();
-    const { inventoryItem } = await adminQuery(`query I($id: ID!, $loc: ID!) { inventoryItem(id: $id) { id tracked
-      inventoryLevel(locationId: $loc) { quantities(names: ["available"]) { quantity } } } }`, { id: item, loc: l.id });
-    if (!inventoryItem) throw new Fail(404, { error: "not-found" });
-    if (!inventoryItem.tracked) {
-      const r = await adminQuery(`mutation T($id: ID!) { inventoryItemUpdate(id: $id, input: { tracked: true }) { userErrors { message } } }`, { id: item });
-      userErrors(r.inventoryItemUpdate.userErrors);
-    }
-    if (!inventoryItem.inventoryLevel) {
-      const r = await adminQuery(`mutation A($i: ID!, $l: ID!) { inventoryActivate(inventoryItemId: $i, locationId: $l) { userErrors { message } } }`, { i: item, l: l.id });
-      userErrors(r.inventoryActivate.userErrors);
-    }
-    const before = inventoryItem.inventoryLevel?.quantities?.[0]?.quantity ?? 0;
-    const r = await adminQuery(`mutation J($input: InventoryAdjustQuantitiesInput!) { inventoryAdjustQuantities(input: $input) {
-        inventoryAdjustmentGroup { changes { name quantityAfterChange } } userErrors { message } } }`,
-      { input: { reason: delta > 0 ? "received" : "correction", name: "available", changes: [{ delta, inventoryItemId: item, locationId: l.id }] } });
-    userErrors(r.inventoryAdjustQuantities.userErrors);
-    const after = r.inventoryAdjustQuantities.inventoryAdjustmentGroup?.changes?.find((c) => c.name === "available")?.quantityAfterChange;
-    return { available: after ?? before + delta, before };
+    const r = await adjustStock(item, body.delta);
+    // El webhook de Shopify también lo manda; aquí se hace al momento para que el escáner muestre el resultado.
+    let ml = null;
+    try { ml = await ML.pushStock(item, r.available); } catch (e) { ml = { errors: [e.detail || e.message] }; }
+    return { ...r, ml };
   },
 
   // Guarda un código de barras en una variante que ya existe (los productos viejos no tienen).
@@ -210,9 +192,59 @@ const actions = {
     }
     return { product, warnings };
   },
+
+  // ---------- Mercado Libre ----------
+  async "ml-status"(_, url) {
+    const urls = { redirectUri: ML.redirectUri(url.origin), notifications: `${(process.env.URL || url.origin).replace(/\/$/, "")}/api/ml/notifications` };
+    if (!ML.mlReady()) return { ready: false, ...urls };
+    const s = await ML.readState();
+    const a = s.auth;
+    return {
+      ready: true, connected: !!a?.refresh, nick: a?.nick || "", site: a?.site || "", connectedAt: a?.connectedAt || null, ...urls,
+      linked: Object.values(s.links.map).reduce((n, l) => n + l.length, 0), syncedAt: s.links.at || null,
+      total: s.links.total ?? null, unmatched: s.links.unmatched || [], log: s.log.slice(0, 30),
+    };
+  },
+
+  async "ml-connect"(_, url) { return { url: ML.authorizeUrl(url.origin) }; },
+
+  async "ml-disconnect"() { await ML.disconnect(); return { ok: true }; },
+
+  // Vincula por SKU / código de barras y empareja el stock de todas las publicaciones.
+  async "ml-sync"(_, url) {
+    await ML.ensureStockWebhook(process.env.URL || url.origin).catch((e) => console.warn("ml webhook", e.message));
+    return await ML.syncAll((await location()).id);
+  },
+
+  // Datos de una publicación (pegando su ID o enlace), para elegir variación al vincular a mano.
+  async "ml-item"(_, url) {
+    const id = ML.parseItemId(url.searchParams.get("id"));
+    if (!id) throw new Fail(400, { error: "ml-id" });
+    return await ML.itemInfo(id);
+  },
+
+  // Vincula a mano una variante de Shopify con una publicación (o variación) de Mercado Libre y le pone el stock de Shopify.
+  async "ml-link"(body) {
+    const item = String(body.inventoryItemId || "");
+    if (!item.startsWith("gid://shopify/InventoryItem/")) throw new Fail(400, { error: "input" });
+    const id = ML.parseItemId(body.item);
+    if (!id && !body.clear) throw new Fail(400, { error: "ml-id" });
+    if (body.clear) return { ml: [], links: await ML.setLinks(item, []) };
+    const info = await ML.itemInfo(id);
+    if (info.variations.length && !info.variations.some((v) => String(v.v) === String(body.variation))) return { needVariation: true, info };
+    const s = await ML.readState();
+    const keep = body.add ? ML.linksFor(s, item).filter((l) => !(l.i === id)) : [];
+    const links = await ML.setLinks(item, [...keep, { i: id, v: info.variations.length ? Number(body.variation) : null }]);
+    const l = await location();
+    const { inventoryItem } = await adminQuery(`query I($id: ID!, $loc: ID!) { inventoryItem(id: $id) { inventoryLevel(locationId: $loc) { quantities(names: ["available"]) { quantity } } } }`, { id: item, loc: l.id });
+    const available = inventoryItem?.inventoryLevel?.quantities?.[0]?.quantity ?? 0;
+    let push = null;
+    if (!info.full) { try { push = await ML.pushStock(item, available); } catch (e) { push = { errors: [e.detail || e.message] }; } }
+    return { ml: links.map((x) => ({ item: x.i, variation: x.v || null })), info, push, available };
+  },
 };
 
-const POSTS = new Set(["adjust", "barcode", "upload", "product"]);
+const POSTS = new Set(["adjust", "barcode", "upload", "product", "ml-connect", "ml-disconnect", "ml-sync", "ml-link"]);
 
 export default async (req, context) => {
   if (!sameOrigin(req)) return json(403, { error: "origin" });
@@ -226,6 +258,7 @@ export default async (req, context) => {
     return json(200, await fn(body, new URL(req.url)));
   } catch (e) {
     if (e instanceof Fail) return json(e.status, e.body);
+    if (e instanceof ML.MlError) return json(e.code === "ml-api" ? 502 : 400, { error: e.code, detail: (e.code === "ml-api" || e.code === "ml-not-connected") ? e.detail : undefined });
     const msg = String(e.message || e);
     console.error("admin", action, msg);
     if (/access denied|ACCESS_DENIED|required access|scope/i.test(msg)) return json(403, { error: "scope", detail: msg.slice(0, 300) });

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://cdn.shopify.com blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://cdn.shopify.com https://http2.mlstatic.com blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0a0b10">
@@ -38,6 +38,7 @@
       <nav class="inv-tabs" role="tablist">
         <button class="inv-tab" role="tab" data-tab="scan" aria-selected="true">Escanear</button>
         <button class="inv-tab" role="tab" data-tab="new" aria-selected="false">Producto nuevo</button>
+        <button class="inv-tab" role="tab" data-tab="ml" aria-selected="false">Mercado Libre</button>
       </nav>
       <button class="inv-btn inv-btn--ghost inv-btn--sm" id="logout" type="button">Salir</button>
     </header>
@@ -135,6 +136,13 @@
         </section>
       </form>
       <div id="newDone" hidden></div>
+    </main>
+
+    <!-- ============ Mercado Libre ============ -->
+    <main class="inv-main" id="tab-ml" hidden>
+      <section class="inv-card" id="mlAccount"><p class="inv-muted">Cargando…</p></section>
+      <section class="inv-card" id="mlListings" hidden></section>
+      <section class="inv-card" id="mlLog" hidden></section>
     </main>
   </div>
 

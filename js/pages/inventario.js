@@ -1,5 +1,6 @@
 // Apartado privado de inventario: escáner (entrada / salida / consulta), asignar códigos y crear productos.
 // Habla solo con las funciones de Netlify /api/admin-login y /api/admin/* (Admin API de Shopify vía la app CR Rewards).
+// Pestaña Mercado Libre: conectar la cuenta, vincular publicaciones y ver las ventas que descontaron stock.
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -24,6 +25,12 @@ const ERRORS = {
   "no-location": "No se encontró la sucursal en Shopify.",
   size: "La foto es demasiado grande.",
   server: "Shopify no respondió bien. Intenta de nuevo.",
+  "ml-env": "Faltan ML_CLIENT_ID y ML_CLIENT_SECRET en Netlify.",
+  "ml-not-connected": "La cuenta de Mercado Libre no está conectada.",
+  "ml-api": "Mercado Libre no aceptó el cambio.",
+  "ml-id": "Pega el enlace o el número de la publicación (empieza con MLM).",
+  "ml-not-yours": "Esa publicación no es de la cuenta conectada.",
+  "ml-token": "Mercado Libre no entregó el permiso. Intenta conectar otra vez.",
 };
 const errText = (e) => (ERRORS[e.error] || "Algo salió mal.") + (e.detail ? ` (${e.detail})` : "");
 
@@ -94,7 +101,9 @@ function showTab(name) {
   $$(".inv-tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
   $("#tab-scan").hidden = name !== "scan";
   $("#tab-new").hidden = name !== "new";
+  $("#tab-ml").hidden = name !== "ml";
   if (name === "scan") focusScan();
+  if (name === "ml") loadMl();
   window.scrollTo({ top: 0 });
 }
 $$(".inv-tab").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
@@ -168,11 +177,12 @@ async function applyTo(v, delta, code) {
     const entry = { id: Date.now() + Math.random(), at: Date.now(), code: code || v.barcode, product: v.product, variant: v.variant, image: v.image,
       inventoryItemId: v.inventoryItemId, delta, after: r.available };
     addHistory(entry);
-    result.innerHTML = variantCard({ ...v, available: r.available }, { delta, before: r.before, entry });
+    result.innerHTML = variantCard({ ...v, available: r.available }, { delta, before: r.before, entry, push: r.ml });
   } catch (e) { beep(false); result.innerHTML = variantCard(v, { error: errText(e) }); }
 }
 
-function variantCard(v, { note, delta, before, entry, error, loading } = {}) {
+function variantCard(v, { note, delta, before, entry, error, loading, push } = {}) {
+  lastCard = v;
   const img = v.image ? `<img src="${esc(v.image)}" alt="" width="96" height="96">` : `<div class="inv-res__noimg">Sin foto</div>`;
   const stock = v.available === null ? "—" : v.available;
   const change = delta ? `<span class="inv-res__delta ${delta > 0 ? "is-in" : "is-out"}">${delta > 0 ? "+" : "−"}${Math.abs(delta)}</span>` : "";
@@ -183,11 +193,58 @@ function variantCard(v, { note, delta, before, entry, error, loading } = {}) {
       ${v.variant ? `<p class="inv-res__variant">${esc(v.variant)}</p>` : ""}
       <p class="inv-muted inv-res__meta">${v.barcode ? `Código ${esc(v.barcode)} · ` : ""}${mxn(v.price)}${v.status && v.status !== "ACTIVE" ? " · Borrador" : ""}</p>
       ${error ? `<p class="inv-error">${esc(error)}</p>` : note ? `<p class="inv-res__note">${esc(note)}</p>` : ""}
+      ${mlLine(v, push)}
     </div>
     <div class="inv-res__stock">${change}<span class="inv-res__num">${esc(stock)}</span><small>${before !== undefined ? `antes ${esc(before)}` : "en tienda"}</small>
       ${entry ? `<button class="inv-btn inv-btn--ghost inv-btn--sm" data-undo="${entry.id}" type="button">Deshacer</button>` : ""}</div>
   </div>`;
 }
+// Línea de Mercado Libre en la tarjeta del producto escaneado (solo si la cuenta está conectada).
+let lastCard = null;
+function mlLine(v, push) {
+  if (!v.ml) return "";
+  if (!v.ml.length) return `<p class="inv-res__ml inv-muted">Mercado Libre: sin vincular <button class="inv-link" data-mlopen type="button">Vincular</button></p><div data-mlbox></div>`;
+  const ids = v.ml.map((l) => esc(l.item)).join(", ");
+  if (push?.errors?.length) return `<p class="inv-res__ml is-bad">Mercado Libre no se actualizó: ${esc(push.errors[0])}</p>`;
+  const msg = push?.ok ? `Mercado Libre actualizado a ${esc(Math.max(0, v.available ?? 0))}` : "Mercado Libre vinculado";
+  return `<p class="inv-res__ml inv-muted">✓ ${msg} <small>(${ids})</small> <button class="inv-link" data-mlopen type="button">Cambiar</button></p><div data-mlbox></div>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-mlopen]");
+  if (!b || !lastCard) return;
+  const box = b.closest(".inv-res__info").querySelector("[data-mlbox]");
+  linkForm(box, lastCard, (ml) => { lastCard = { ...lastCard, ml }; result.innerHTML = variantCard(lastCard, { note: "Vinculado con Mercado Libre" }); });
+});
+
+// Formulario para vincular una variante de Shopify con una publicación: pegar enlace o número MLM…, elegir variación si tiene.
+function linkForm(box, v, done) {
+  box.innerHTML = `<form class="inv-mlform"><input placeholder="Enlace o número de la publicación (MLM…)" aria-label="Publicación de Mercado Libre">
+    <button class="inv-btn inv-btn--sm inv-btn--primary" type="submit">Vincular</button>
+    ${v.ml?.length ? `<button class="inv-btn inv-btn--sm inv-btn--ghost" type="button" data-unlink>Quitar vínculo</button>` : ""}</form><div data-vars></div>`;
+  const f = $("form", box), input = $("input", f);
+  input.focus();
+  const send = async (variation) => {
+    const btn = $("button[type=submit]", f); btn.disabled = true;
+    try {
+      const r = await api("ml-link", { method: "POST", body: { inventoryItemId: v.inventoryItemId, item: input.value, variation } });
+      if (r.needVariation) {
+        $("[data-vars]", box).innerHTML = `<p class="inv-muted">¿Qué variación de “${esc(r.info.title)}” es?</p><div class="inv-chips">${r.info.variations
+          .map((x) => `<button type="button" class="inv-chip" data-var="${esc(x.v)}">${esc(x.label || x.v)} <small>(${esc(x.available)})</small></button>`).join("")}</div>`;
+        $$("[data-var]", box).forEach((c) => c.addEventListener("click", () => send(c.dataset.var)));
+        return;
+      }
+      toast(r.info?.full ? "Vinculado. Es de Full: ese stock lo maneja Mercado Libre." : r.push?.errors?.length ? `Vinculado, pero Mercado Libre no aceptó el stock: ${r.push.errors[0]}` : `Vinculado: Mercado Libre queda en ${Math.max(0, r.available)}`, r.push?.errors?.length ? "bad" : "ok");
+      done(r.ml);
+    } catch (e) { toast(errText(e), "bad"); }
+    finally { btn.disabled = false; }
+  };
+  f.addEventListener("submit", (e) => { e.preventDefault(); send(); });
+  $("[data-unlink]", f)?.addEventListener("click", async () => {
+    try { await api("ml-link", { method: "POST", body: { inventoryItemId: v.inventoryItemId, clear: true } }); toast("Vínculo quitado", "ok"); done([]); }
+    catch (e) { toast(errText(e), "bad"); }
+  });
+}
+
 const errorCard = (msg) => `<div class="inv-card inv-res is-error"><p class="inv-error">${esc(msg)}</p></div>`;
 
 function renderChoice(code, matches, delta) {
@@ -488,9 +545,120 @@ function resetNew() {
 }
 
 // ======================================================================
+// ======================================================================
+//  MERCADO LIBRE
+// ======================================================================
+const ML_BACK = { ok: "Cuenta de Mercado Libre conectada. Vinculando publicaciones…", denied: "Se canceló el permiso en Mercado Libre.",
+  state: "El enlace de permiso venció. Vuelve a dar Conectar.", env: ERRORS["ml-env"], error: "Mercado Libre no entregó el permiso. Intenta otra vez." };
+const when = (iso) => iso ? new Date(iso).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
+let mlState = null, mlAutoSync = false;
+
+async function loadMl() {
+  const box = $("#mlAccount");
+  try { mlState = await api("ml-status"); }
+  catch (e) { box.innerHTML = `<h2>Mercado Libre</h2><p class="inv-error">${esc(errText(e))}</p>`; return; }
+  renderMl();
+  if (mlAutoSync && mlState.connected) { mlAutoSync = false; syncMl(); }
+}
+
+function renderMl(syncMsg = "") {
+  const s = mlState, box = $("#mlAccount");
+  const urls = s.redirectUri ? `<div class="inv-ml__urls"><span class="inv-muted">Datos de la app en developers.mercadolibre.com.mx:</span>
+    <span>URI de redirect: <code>${esc(s.redirectUri)}</code></span><span>Notificaciones: <code>${esc(s.notifications)}</code></span></div>` : "";
+  if (!s.ready) {
+    box.innerHTML = `<h2>Mercado Libre</h2><p class="inv-ml__status"><span class="inv-ml__dot"></span>Aún no está configurado</p>
+      <p class="inv-muted">Falta crear la app en Mercado Libre y poner <b>ML_CLIENT_ID</b> y <b>ML_CLIENT_SECRET</b> en Netlify.</p>`;
+    $("#mlListings").hidden = $("#mlLog").hidden = true; return;
+  }
+  if (!s.connected) {
+    box.innerHTML = `<h2>Mercado Libre</h2><p class="inv-ml__status"><span class="inv-ml__dot"></span>Sin cuenta conectada</p>
+      <p class="inv-muted">Entra con la cuenta de Mercado Libre de la tienda y acepta el permiso. Desde ese momento, lo que escanees aquí también cambia el stock en Mercado Libre, y cada venta allá se resta en Shopify.</p>
+      <div class="inv-ml__actions"><button class="inv-btn inv-btn--primary" id="mlConnect" type="button">Conectar cuenta de Mercado Libre</button></div>${urls}`;
+    $("#mlConnect").addEventListener("click", async (e) => {
+      e.target.disabled = true;
+      try { location.href = (await api("ml-connect", { method: "POST" })).url; } catch (err) { e.target.disabled = false; toast(errText(err), "bad"); }
+    });
+    $("#mlListings").hidden = $("#mlLog").hidden = true; return;
+  }
+  box.innerHTML = `<h2>Mercado Libre</h2><p class="inv-ml__status"><span class="inv-ml__dot is-on"></span>Conectada como <b>${esc(s.nick || "cuenta")}</b></p>
+    <div class="inv-ml__stats"><span><b>${esc(s.linked)}</b> vinculadas</span>${s.total !== null ? `<span><b>${esc(s.unmatched.length)}</b> sin vincular de ${esc(s.total)}</span>` : ""}<span class="inv-muted">Última revisión: ${esc(when(s.syncedAt))}</span></div>
+    ${syncMsg ? `<p class="inv-res__note">${esc(syncMsg)}</p>` : ""}
+    <div class="inv-ml__actions"><button class="inv-btn inv-btn--primary" id="mlSync" type="button">Vincular y emparejar stock</button>
+      <button class="inv-link" id="mlOff" type="button">Desconectar</button></div>
+    <p class="inv-muted inv-ml__help">Se vinculan solas las publicaciones cuyo SKU o código universal (GTIN) es igual al SKU o código de barras en Shopify. El stock de Shopify manda: Mercado Libre queda con la misma cantidad. Se revisa sola cada 6 horas.</p>${urls}`;
+  $("#mlSync").addEventListener("click", syncMl);
+  $("#mlOff").addEventListener("click", async () => {
+    if (!confirm("¿Desconectar Mercado Libre? Las ventas de allá ya no se restarán en Shopify.")) return;
+    try { await api("ml-disconnect", { method: "POST" }); toast("Mercado Libre desconectado", "ok"); loadMl(); } catch (e) { toast(errText(e), "bad"); }
+  });
+
+  // Publicaciones sin vincular
+  const L = $("#mlListings");
+  L.hidden = !s.unmatched.length;
+  L.innerHTML = `<h2>Publicaciones sin vincular</h2><p class="inv-muted">Su SKU o código no coincide con ningún producto de Shopify. Vincúlalas a mano (solo una vez).</p>
+    <ul class="inv-list">${s.unmatched.map((u, k) => `<li class="inv-ml__row">
+      ${u.image ? `<img src="${esc(u.image.replace(/^http:/, "https:"))}" alt="" width="48" height="48">` : `<span></span>`}
+      <span>${esc(u.title)}${u.label ? ` <small>${esc(u.label)}</small>` : ""}<small class="inv-muted">${esc(u.i)} · ${esc(u.available)} en ML${u.codes?.length ? ` · ${esc(u.codes.join(", "))}` : ""}</small></span>
+      <button class="inv-btn inv-btn--sm inv-btn--ghost" data-u="${k}" type="button">Vincular</button>
+      <div class="inv-ml__pick" data-pick="${k}" hidden></div></li>`).join("")}</ul>`;
+  $$("[data-u]", L).forEach((b) => b.addEventListener("click", () => pickShopify(s.unmatched[b.dataset.u], $(`[data-pick="${b.dataset.u}"]`, L))));
+
+  // Movimientos
+  const G = $("#mlLog");
+  G.hidden = !s.log.length;
+  G.innerHTML = `<h2>Últimos movimientos de Mercado Libre</h2><ul class="inv-list inv-ml__log">${s.log.map((x) => `<li>
+    <span><span class="inv-ml__tag ${x.error ? "is-bad" : ""}">${esc(x.kind || "")}</span> ${x.order ? `Pedido ${esc(x.order)} · ` : ""}<span class="inv-muted">${esc(when(x.at))}</span></span>
+    ${x.error ? `<span class="inv-error">${esc(x.error)}</span>` : ""}
+    ${(x.lines || []).map((l) => `<span>${l.status === "ok" ? (x.kind === "venta" ? "−" : "+") + esc(l.qty) : "⚠"} ${esc(l.title)}${l.status === "ok" ? ` <small class="inv-muted">quedan ${esc(l.after ?? "—")}</small>` : ` <small class="inv-error">no está vinculado: réstalo a mano</small>`}</span>`).join("")}</li>`).join("")}</ul>`;
+}
+
+// Elegir el producto de Shopify para una publicación sin vincular.
+function pickShopify(u, box) {
+  box.hidden = false;
+  box.innerHTML = `<input class="inv-search" placeholder="Busca el producto de la tienda por nombre" aria-label="Buscar producto"><ul class="inv-list"></ul>`;
+  const input = $("input", box), list = $("ul", box);
+  input.focus();
+  let t;
+  input.addEventListener("input", () => { clearTimeout(t); t = setTimeout(async () => {
+    if (input.value.trim().length < 2) { list.innerHTML = ""; return; }
+    list.innerHTML = `<li class="inv-muted">Buscando…</li>`;
+    try {
+      const { matches } = await api("search", { params: { q: input.value } });
+      list.innerHTML = matches.length ? matches.map((m, i) => `<li class="inv-assign">
+        ${m.image ? `<img src="${esc(m.image)}" alt="" width="48" height="48">` : `<span class="inv-assign__noimg"></span>`}
+        <span class="inv-assign__txt">${esc(m.product)}${m.variant ? ` <small>${esc(m.variant)}</small>` : ""}<small class="inv-muted">${esc(m.available ?? "—")} en tienda</small></span>
+        <button class="inv-btn inv-btn--sm inv-btn--primary" data-i="${i}" type="button">Es este</button></li>`).join("") : `<li class="inv-muted">Sin resultados.</li>`;
+      $$("button[data-i]", list).forEach((b) => b.addEventListener("click", async () => {
+        b.disabled = true;
+        const m = matches[b.dataset.i];
+        try {
+          const r = await api("ml-link", { method: "POST", body: { inventoryItemId: m.inventoryItemId, item: u.i, variation: u.v, add: true } });
+          toast(r.push?.errors?.length ? `Vinculado, pero Mercado Libre no aceptó el stock: ${r.push.errors[0]}` : `Vinculado: Mercado Libre queda en ${Math.max(0, r.available)}`, r.push?.errors?.length ? "bad" : "ok");
+          mlState.unmatched = mlState.unmatched.filter((x) => x !== u); mlState.linked++;
+          renderMl();
+        } catch (e) { b.disabled = false; toast(errText(e), "bad"); }
+      }));
+    } catch (e) { list.innerHTML = `<li class="inv-error">${esc(errText(e))}</li>`; }
+  }, 300); });
+}
+
+async function syncMl() {
+  const b = $("#mlSync");
+  if (b) { b.disabled = true; b.textContent = "Revisando publicaciones…"; }
+  try {
+    const r = await api("ml-sync", { method: "POST" });
+    const parts = [`${r.linked} vinculadas`, `${r.pushed} actualizadas en Mercado Libre`];
+    if (r.full) parts.push(`${r.full} en Full (las maneja Mercado Libre)`);
+    if (r.errors?.length) parts.push(`${r.errors.length} con error: ${r.errors[0]}`);
+    mlState = await api("ml-status");
+    renderMl(parts.join(" · "));
+  } catch (e) { toast(errText(e), "bad"); if (b) { b.disabled = false; b.textContent = "Vincular y emparejar stock"; } }
+}
+
 async function start() {
   $("#login").hidden = true; $("#app").hidden = false;
   setMode(mode); renderHistory();
+  handleMlBack();
   try {
     const r = await api("init");
     collections = r.collections;
@@ -499,6 +667,17 @@ async function start() {
     $("#collections").innerHTML = `<p class="inv-error">${esc(errText(e))}</p>`;
     if (e.error === "scope") result.innerHTML = errorCard(errText(e));
   }
+}
+
+// Regreso del permiso de Mercado Libre (/api/ml/callback → inventario.html#ml=ok). Se muestra al entrar.
+let mlBack = /^#ml=(\w+)/.exec(location.hash)?.[1] || null;
+if (mlBack) window.history.replaceState(null, "", location.pathname);
+function handleMlBack() {
+  if (!mlBack) return;
+  const st = mlBack; mlBack = null;
+  if (st === "ok") mlAutoSync = true;
+  showTab("ml");
+  toast(ML_BACK[st] || ML_BACK.error, st === "ok" ? "ok" : "bad");
 }
 
 if (session) start(); else { $("#login").hidden = false; $("#password").focus(); }

@@ -22,3 +22,12 @@ Crea `js/integrations/miIntegracion.js`, escucha eventos con `on("cart:add", fn)
 
 ## Antes de publicar
 Cada página ya incluye `<title>`; agrega meta descripción y Open Graph. Si el SEO es prioritario, considera pre-generar páginas con Astro o Eleventy reutilizando `js/api/queries.js`.
+
+## Mercado Libre (inventario.html → pestaña "Mercado Libre")
+El stock de Shopify manda. Cada venta pagada en Mercado Libre se resta en Shopify (y se regresa si se cancela);
+cada cambio de stock en Shopify (escáner, venta en la tienda, ajuste a mano) se copia a la publicación vinculada.
+- Funciones: `netlify/functions/ml-*.mjs` y `netlify/lib/mercadolibre.mjs` (tokens cifrados en metacampos de la app CR Rewards).
+- Variables en Netlify: `ML_CLIENT_ID`, `ML_CLIENT_SECRET` (de developers.mercadolibre.com.mx). Opcional `ML_REDIRECT_URI`.
+- En la app de Mercado Libre: URI de redirect `https://<sitio>/api/ml/callback`, notificaciones `https://<sitio>/api/ml/notifications`, tema Orders.
+- Se vinculan solas las publicaciones con SKU / GTIN igual al SKU o código de barras de Shopify; las demás se vinculan a mano en la pestaña.
+- Revisión automática cada 6 horas (`ml-cron`): recupera ventas cuyo aviso se perdió y empareja el stock. El stock de Full lo maneja Mercado Libre.
