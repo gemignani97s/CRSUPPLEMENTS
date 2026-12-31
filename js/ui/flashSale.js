@@ -17,7 +17,7 @@ let dataP = null;
 /** { title, description, endsAt: Date|null, items: [productos disponibles con foto] } */
 export function getFlashSale() {
   if (!FS.collection) return Promise.resolve({ items: [] });
-  return dataP ||= getProducts({ collection: FS.collection, sortKey: "BEST_SELLING" })
+  return dataP ||= getProducts({ collection: FS.collection, sortKey: "BEST_SELLING", cache: { fresh: 60 * 1000, max: 0 } })
     .then((r) => ({
       title: r.title || "",
       description: r.description || "",

@@ -18,11 +18,11 @@ function cached(key, fn) {
 }
 
 export function getProducts(opts = {}) {
-  const { after = null, q = "", collection = "", tags = [], brand = "", sortKey, reverse = false } = opts;
+  const { after = null, q = "", collection = "", tags = [], brand = "", sortKey, reverse = false, cache } = opts;
   const first = CONFIG.pageSize;
   const key = JSON.stringify(opts);
   // las búsquedas escritas por el cliente no se guardan en el navegador (son muchas y únicas)
-  return cached(key, () => brand ? fromBrand() : q ? fromShopify() : swr("list:" + key, fromShopify));
+  return cached(key, () => brand ? fromBrand() : q ? fromShopify() : swr("list:" + key, fromShopify, cache));
   async function fromBrand() { // filtrado local sobre el índice del catálogo; "after" es la posición
     const r = await getBrandProducts(brand);
     const start = Number(after) || 0, end = start + first;

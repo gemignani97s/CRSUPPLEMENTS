@@ -29,7 +29,8 @@ function write(k, data) {
 }
 
 const inflight = new Map();
-export function swr(key, fn) {
+// opts.fresh / opts.max (ms) cambian esos tiempos para listas que deben verse al momento (p. ej. Ventas relámpago).
+export function swr(key, fn, { fresh = FRESH, max = MAX } = {}) {
   const hit = read(key);
   const age = hit ? Date.now() - hit.at : Infinity;
   const refresh = () => {
@@ -39,7 +40,7 @@ export function swr(key, fn) {
     }
     return inflight.get(key);
   };
-  if (age < FRESH) return Promise.resolve(hit.data);
-  if (age < MAX) { refresh().catch(() => {}); return Promise.resolve(hit.data); }
+  if (age < fresh) return Promise.resolve(hit.data);
+  if (age < max) { refresh().catch(() => {}); return Promise.resolve(hit.data); }
   return refresh();
 }
