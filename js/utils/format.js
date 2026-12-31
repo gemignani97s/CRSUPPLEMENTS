@@ -4,6 +4,8 @@ export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 export const param = (k) => new URLSearchParams(location.search).get(k);
 export const money = (amount, currency = "MXN") =>
   new Intl.NumberFormat(locale, { style: "currency", currency }).format(Number(amount));
+// Foto de Shopify ("..._600x.png") en otro ancho: se pide solo del tamaño en que se va a ver.
+export const sized = (url, w) => String(url).replace(/_\d+x(\.\w+)(\?|$)/, `_${w}x$1$2`);
 export const esc = (s = "") =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 

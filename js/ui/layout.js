@@ -155,7 +155,7 @@ export function renderLayout() {
         <a href="${linkHref(DEALS)}"${cur(isDeals)}>${esc(t("nav.deals"))}</a>
       </nav>
       <a class="logo" href="./" aria-label="${esc(CONFIG.brand)}">${CONFIG.logo
-        ? `<img src="${esc(CONFIG.logo)}" alt="${esc(CONFIG.brand)}" height="36" decoding="async">` : esc(CONFIG.brand)}</a>
+        ? `<img src="${esc(CONFIG.logo)}" alt="${esc(CONFIG.brand)}" width="45" height="36" decoding="async">` : esc(CONFIG.brand)}</a>
       <div class="header__actions">
         ${searchForm("search--desktop")}
         <button class="btn btn--icon theme-btn" type="button" data-theme-toggle></button>
@@ -193,7 +193,7 @@ export function renderLayout() {
   $("#site-footer").innerHTML = `
     <div class="container footer__grid">
       <div class="footer__brand">
-        <a class="logo" href="./" aria-label="${esc(CONFIG.brand)}">${CONFIG.logo ? `<img src="${esc(CONFIG.logo)}" alt="${esc(CONFIG.brand)}" height="32" loading="lazy" decoding="async">` : esc(CONFIG.brand)}</a>
+        <a class="logo" href="./" aria-label="${esc(CONFIG.brand)}">${CONFIG.logo ? `<img src="${esc(CONFIG.logo)}" alt="${esc(CONFIG.brand)}" width="40" height="32" loading="lazy" decoding="async">` : esc(CONFIG.brand)}</a>
         <p>${esc(t("footer.tagline"))}</p>
         ${socialLinks()}
       </div>

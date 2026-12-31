@@ -36,7 +36,8 @@ button svg, button svg *, .btn > span { pointer-events: none; }
 .link { background: none; border: 0; color: var(--color-muted); text-decoration: underline; cursor: pointer; font: inherit; }
 
 /* ============ Header ============ */
-.site-header { position: sticky; top: .75rem; z-index: 20; width: min(100% - 2rem, var(--container)); margin: .75rem auto 0; }
+/* min-height: el header lo llena el JS; sin este espacio reservado, toda la página brincaba al cargar */
+.site-header { min-height: var(--header-h); position: sticky; top: .75rem; z-index: 20; width: min(100% - 2rem, var(--container)); margin: .75rem auto 0; }
 .header__inner {
   position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: .75rem;
   min-height: var(--header-h); padding: .5rem .6rem; border-radius: var(--radius-card);
@@ -418,6 +419,13 @@ a.mega__title:hover { color: var(--color-text); }
 .switch input:checked + span { background: var(--color-primary); }
 .switch input:checked + span::after { transform: translateX(16px); }
 .switch input:focus-visible + span { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+/* Mientras llegan los productos: espacio reservado y tarjetas de espera, para que nada brinque */
+#shop:empty, .shop-loading { min-height: 100vh; }
+.shop-loading .filters { height: 100dvh; }
+.shop-loading .filters__body, .shop-loading .shop__bar { visibility: hidden; }
+.shop-loading .shop__grid { display: none; }
+.shop__skel i { display: block; aspect-ratio: 1 / 1.35; border-radius: var(--radius-card); background: var(--color-surface); opacity: .55; animation: skel 1.4s ease-in-out infinite alternate; }
+@keyframes skel { to { opacity: .25; } }
 .shop__bar { display: flex; align-items: center; gap: .75rem; margin-bottom: .75rem; }
 .shop__count { margin: 0; flex: 1; color: var(--color-muted); font-size: .9rem; }
 .sort select { min-width: 190px; padding-left: .9rem; cursor: pointer; }

@@ -28,6 +28,15 @@ export const modelOf = (p) => {
 let mvReady = null;
 const loadModelViewer = () => (mvReady ||= import("/js/vendor/model-viewer.min.js"));
 
+// Llama a fn una sola vez: después del primer scroll y con el elemento a una pantalla de distancia o menos.
+function whenNear(el, fn) {
+  const watch = () => {
+    if (!("IntersectionObserver" in window)) return fn();
+    new IntersectionObserver((en, io) => { if (en.some((e) => e.isIntersecting)) { io.disconnect(); fn(); } }, { rootMargin: "100% 0px" }).observe(el);
+  };
+  if (scrollY > 0) watch(); else addEventListener("scroll", watch, { once: true, passive: true });
+}
+
 export function mountStudio(items) {
   const sec = $("#studio"), stage = $("#studio-spin"), info = $("#studio-info"), bar = $("#studio-bar"), set = $("#studio-set");
   sec.style.setProperty("--n", items.length);
@@ -58,7 +67,8 @@ export function mountStudio(items) {
     mv.addEventListener("load", () => el.classList.add("is-ready"), { once: true });
     mv.addEventListener("error", () => usePhoto(el), { once: true });
   });
-  if (items.some(modelOf)) loadModelViewer().catch(() => $$(".studio__item.is-3d", stage).forEach(usePhoto));
+  // El visor 3D pesa 1 MB: se carga hasta que el cliente empieza a bajar y la sección está cerca de la pantalla.
+  if (items.some(modelOf)) whenNear(sec, () => loadModelViewer().catch(() => $$(".studio__item.is-3d", stage).forEach(usePhoto)));
 
   let shown = -1, ticking = false, mx = 0, my = 0;
   function caption(i) {

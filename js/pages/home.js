@@ -1,4 +1,4 @@
-import { $, $$, esc, money } from "../utils/format.js";
+import { $, $$, esc, money, sized as big } from "../utils/format.js";
 import { t } from "../utils/i18n.js";
 import { getCollections, getBestSellers, getProducts } from "../services/products.js";
 import { mountStudio } from "../ui/studio.js";
@@ -15,8 +15,6 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
 const href = (p) => `/producto?handle=${encodeURIComponent(p.handle)}`;
 const priceOf = (p) => money(p.priceRange.minVariantPrice.amount, p.priceRange.minVariantPrice.currencyCode);
-// Shopify entrega "..._600x.png"; se pide una versión más grande para el hero y el estudio.
-const big = (url, w) => url.replace(/_\d+x(\.\w+)(\?|$)/, `_${w}x$1$2`);
 
 export async function init() {
   // Newsletter y mapa no dependen del catálogo: se activan de inmediato.
@@ -39,9 +37,9 @@ export async function init() {
   getCollections(4).then((cols) => {
     $("#collections").innerHTML = cols.map((c) => `
     <a class="cat" href="catalogo.html?collection=${esc(c.handle)}">
-      <span class="cat__img">${c.image ? `<img src="${esc(c.image.url)}" alt="" loading="eager" decoding="async">` : ""}</span>
+      <span class="cat__img">${c.image ? `<img src="${esc(big(c.image.url, 160))}" alt="" width="56" height="56" loading="eager" decoding="async">` : ""}</span>
       <span class="cat__name">${esc(c.title)}</span></a>`).join("");
-  }).catch((e) => console.error(e));
+  }).catch((e) => { console.error(e); $("#collections").hidden = true; });
 
   // Respaldo si las pestañas por sexo no tienen productos: colección "novedades" (CONFIG.newArrivalsCollection)
   // o, si no hay, lo más reciente.
@@ -85,7 +83,7 @@ export async function init() {
   getBrandList().then((list) => {
     const top = list.filter((b) => b.image).sort((a, b) => b.count - a.count).slice(0, 18);
     const row = top.map((b) => `<a class="mq-item" href="catalogo.html?brand=${encodeURIComponent(b.slug)}">
-      <span class="mq-item__img"><img src="${esc(b.image)}" alt="" loading="lazy" decoding="async"></span><span>${esc(b.name)}</span></a>`).join("");
+      <span class="mq-item__img"><img src="${esc(big(b.image, 120))}" alt="" width="44" height="44" loading="lazy" decoding="async"></span><span>${esc(b.name)}</span></a>`).join("");
     $("#brand-marquee").innerHTML = `<div class="marquee__track">${row}<span class="marquee__dup" aria-hidden="true">${row}</span></div>`;
     $$(".marquee__dup a").forEach((a) => (a.tabIndex = -1));
   });

@@ -70,6 +70,7 @@ export async function mountExplorer(root, opts = {}) {
   }
   if (opts.brand) S.brands.add(opts.brand);
 
+  root.classList.add("shop-loading");
   root.innerHTML = `
     <div class="shop">
       <div class="shop__scrim" data-close-filters hidden></div>
@@ -121,7 +122,8 @@ export async function mountExplorer(root, opts = {}) {
             <select class="input input--sm" data-sort>${SORTS.map((s) => `<option value="${s}">${esc(t("sort." + s))}</option>`).join("")}</select></label>
         </div>
         <div class="chips-active"></div>
-        <div class="grid shop__grid"><p class="empty">${esc(t("common.loading"))}</p></div>
+        <div class="grid shop__skel" role="status" aria-label="${esc(t("common.loading"))}">${"<i></i>".repeat(8)}</div>
+        <div class="grid shop__grid"></div>
         <div class="shop__more"><button class="btn" type="button" data-more hidden>${esc(t("catalog.loadMore"))}</button></div>
       </div>
     </div>`;
@@ -141,6 +143,7 @@ export async function mountExplorer(root, opts = {}) {
   const flashBtn = $("[data-flash-quick]", root), flashSec = $("[data-flash-sec]", root);
 
   // ----- Datos -----
+  const loaded = () => { root.classList.remove("shop-loading"); $(".shop__skel", root)?.remove(); };
   const flashP = getFlashHandles().catch(() => new Set());
   let all;
   try {
@@ -148,7 +151,7 @@ export async function mountExplorer(root, opts = {}) {
       const r = await getAllProducts({ q: opts.q, collection: opts.collection });
       all = r.nodes; if (r.title) opts.onTitle?.(r.title);
     } else all = await getCatalogIndex();
-  } catch (e) { el.grid.innerHTML = `<p class="empty">${esc(t("error.load"))}</p>`; throw e; }
+  } catch (e) { loaded(); el.grid.innerHTML = `<p class="empty">${esc(t("error.load"))}</p>`; throw e; }
   all.forEach(fixCategories);
   // Ventas relámpago (colección manual de Shopify): el filtro solo aparece si alguno de estos productos está en ella.
   const flashSet = await flashP;
@@ -369,5 +372,6 @@ export async function mountExplorer(root, opts = {}) {
   document.addEventListener("keydown", (e) => e.key === "Escape" && root.classList.contains("filters-open") && openF(false));
 
   apply();
+  loaded();
   return { apply };
 }
