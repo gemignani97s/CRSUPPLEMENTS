@@ -6,7 +6,7 @@ import { tx } from "./texts.js";
 import { createBrain } from "./brain.js";
 import { lang } from "../utils/i18n.js";
 
-const KEY = `crs.chat.${lang}`, MAX = 60;
+const KEY = `crs.chat2.${lang}`, MAX = 60;
 const NAME = CONFIG.chat?.name || "CRbot";
 const load = () => { try { const s = JSON.parse(sessionStorage.getItem(KEY)); return Array.isArray(s?.log) ? s : null; } catch { return null; } };
 let S = load() || { log: [], x: null };
@@ -65,7 +65,7 @@ function build() {
       <header class="chat__head"><span class="chat__ava" aria-hidden="true"></span>
         <div><h2 id="chat-h">${esc(NAME)}</h2><p>${esc(tx("sub"))}</p></div>
         <button type="button" class="chat__ic" data-reset aria-label="${esc(tx("reset"))}" title="${esc(tx("reset"))}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></button>
-        <button type="button" class="chat__ic" data-close aria-label="${esc(tx("close"))}">${X_SVG}</button></header>
+        <button type="button" class="chat__ic" data-close aria-label="${esc(tx("closeChat"))}">${X_SVG}</button></header>
       <div class="chat__log" role="log" aria-live="polite" aria-label="${esc(tx("log"))}" tabindex="0"></div>
       <div class="chat-chips"></div>
       <form class="chat__form"><input type="text" maxlength="200" autocomplete="off" enterkeyhint="send" aria-label="${esc(tx("ph"))}" placeholder="${esc(tx("ph"))}">

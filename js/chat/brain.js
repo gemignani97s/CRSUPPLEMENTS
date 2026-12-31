@@ -44,7 +44,7 @@ export function createBrain({ S, say }) {
   const X = () => (S.x ||= { me: {}, q: null, seen: [], rounds: 0 });
   const filt = (q) => (q.size && q.d !== "supp" && !q.kinds?.includes("acc") && !q.only ? tx("fSize", { s: q.size }) : "") + (q.max ? tx("fMax", { m: m0(q.max) }) : "");
   // Pregunta de venta: se recuerda para volver a ella después de una duda.
-  const ask = (msg) => { X().back = { t: msg.t, o: msg.o, h: (msg.p || []).map((c) => c.h) }; return say(msg); };
+  const ask = (msg) => { const y = X().ack; if (y) { X().ack = ""; msg = { ...msg, t: `${y} ${msg.t}` }; } X().back = { t: msg.t, o: msg.o, h: (msg.p || []).map((c) => c.h) }; return say(msg); };
 
   const card = ({ p, vs }) => {
     const cheap = [...vs].sort((a, b) => a.price.amount - b.price.amount)[0];
@@ -63,7 +63,7 @@ export function createBrain({ S, say }) {
       if (kinds?.length === 1 && kinds[0] === "leg") q.g = "Mujeres";
       if (!q.g && !(kinds && kinds.every((k) => k === "acc"))) return ask({ t: tx("gender"), o: [o("men", ["set", { g: "Hombres" }]), o("women", ["set", { g: "Mujeres" }])] });
       const W = q.g === "Mujeres";
-      if (!kinds && !q.sale) return ask({ t: tx("part"), o: [o("up", ["set", { kinds: UPPER }]), o("down", ["set", { kinds: LOWER }]), o("acc", ["set", { kinds: ["acc"] }])] });
+      if (!kinds && !q.sale) return ask({ t: tx("part"), o: [o("partUp", ["set", { kinds: UPPER }]), o("down", ["set", { kinds: LOWER }]), o("acc", ["set", { kinds: ["acc"] }])] });
       if (kinds === UPPER || kinds?.length === UPPER.length) return ask(W
         ? { t: tx("upW"), o: [o("tops", ["set", { kinds: ["top", "tank"] }]), o("tee", ["set", { kinds: ["tee"] }]), o("hood", ["set", { kinds: ["hood"] }])] }
         : { t: tx("upM"), o: [o("tee", ["set", { kinds: ["tee"] }]), o("comp", ["set", { kinds: ["comp"] }]), o("tank", ["set", { kinds: ["tank"] }]), o("hood", ["set", { kinds: ["hood"] }])] });
@@ -101,7 +101,7 @@ export function createBrain({ S, say }) {
     if (!two.length) {
       const had = x.seen.length > 0;
       const loose = q.size || q.max || q.iso != null;
-      return ask({ t: had ? tx("noMore") : tx("none", { f: filt(q) }), o: [...(loose ? [o("noFilter", ["loose"])] : []), o("supp", ["new", { d: "supp" }]), o("wear", ["new", { d: "wear" }])] });
+      return ask({ t: had ? tx("noMore") : tx(loose ? "none" : "noneAll", { f: filt(q) }), o: [...(loose ? [o("noFilter", ["loose"])] : []), o("supp", ["new", { d: "supp" }]), o("wear", ["new", { d: "wear" }])] });
     }
     x.seen.push(...two.map((c) => c.p.handle));
     if (two.length === 1) {
@@ -109,7 +109,10 @@ export function createBrain({ S, say }) {
       return ask({ t: tx("one", { a: short(a), f: filt(q) }), p: two.map(card), o: [o("addIt", ["pick", a.handle]), o("similar", ["like", a.handle])] });
     }
     const [a, b] = two.map((c) => c.p);
-    return ask({ t: tx(text || "pair", { a: short(a), b: short(b), f: filt(q) }), p: two.map(card), o: [o("both", ["both", a.handle, b.handle]), o("more", ["more"]), o("other", ["menu"])] });
+    // Si son del mismo tipo y una sale bastante más barata, se le dice.
+    const low = (c) => Math.min(...c.vs.map((v) => +v.price.amount)), d = low(two[0]) - low(two[1]);
+    const save = Math.abs(d) >= 80 && kindOf(a) === kindOf(b) ? tx("save", { b: short(d > 0 ? b : a), m: m0(Math.abs(d)) }) : "";
+    return ask({ t: tx(text || "pair", { a: short(a), b: short(b), f: filt(q) }) + save, p: two.map(card), o: [o("both", ["both", a.handle, b.handle]), o("more", ["more"]), o("other", ["menu"])] });
   }
 
   // ---------- Elegir sabor / talla ----------
@@ -144,9 +147,10 @@ export function createBrain({ S, say }) {
       const vals = [...new Set(fits().map((v) => v.selectedOptions.find((s) => s.name === op.name)?.value))].filter(Boolean);
       if (vals.length < 2) { if (vals[0]) P.sel[op.name] = vals[0]; continue; }
       const opts = vals.slice(0, 14).map((v) => ({ l: val(v), a: ["opt", op.name, v] }));
+      const many = first && (P.queue.length || P.batch.length);
       const T = vals.length === 2 ? tx(first ? "opt2" : "optNext2", { a: val(vals[0]), b: val(vals[1]) }) : tx(first ? "optN" : "optNext", { o: op.name.toLowerCase() });
       // Con varios productos a la vez se dice de cuál se está preguntando.
-      return ask({ t: first && (P.queue.length || P.batch.length) ? tx("forP", { p: short(it.p), q: T.replace(/^.*?\. /, "") }) : T, o: opts });
+      return ask({ t: many ? tx("forP", { p: short(it.p), q: T }) : first ? `${tx("nice")} ${T}` : T, o: opts });
     }
     return quantity(it, fits()[0]);
   }
@@ -172,7 +176,7 @@ export function createBrain({ S, say }) {
       return ask({ t: tx("flav", { a, b }), o: [o("flavY", ["add", [[v.id, 1], [sib.id, 1]], p.handle], { b }), o("flavN", one, { a })] });
     }
     const [c] = await mates(p, 1);
-    if (c) return ask({ t: tx("combo", { b: short(c.p), m: card(c).m }), p: [card(c)].map((y) => ({ ...y, a: ["both+", one[1], c.p.handle] })), o: [o("comboY", ["both+", one[1], c.p.handle], { b: short(c.p) }), o("comboN", one)] });
+    if (c) return ask({ t: tx("combo", { a: short(p), b: short(c.p), m: card(c).m }), p: [card(c)].map((y) => ({ ...y, a: ["both+", one[1], c.p.handle] })), o: [o("comboY", ["both+", one[1], c.p.handle], { b: short(c.p) }), o("comboN", one)] });
     return add(one[1], p.handle);
   }
 
@@ -287,11 +291,14 @@ export function createBrain({ S, say }) {
     return say({ f: 1, t: q ? `${text}\n${q}` : text, k: (ks.includes(IG) || !ig ? ks : [...ks, { l: tx("lFollow"), h: ig }]).filter(Boolean), o: opts });
   }
 
+  // Reacción corta a lo que acaba de contestar, antes de la siguiente pregunta.
+  const GOAL = { protein: "ackMuscle", creatine: "ackStrength", energy: "ackEnergy", burn: "ackBurn", amino: "ackRecover", health: "ackHealth", eats: "ackSnack" };
+  const ackOf = (s) => s.size ? tx("ackSize", { s: s.size }) : s.g ? tx(s.g === "Mujeres" ? "ackWomen" : "ackMen") : GOAL[s.kinds?.[0]] ? tx(GOAL[s.kinds[0]]) : "";
   // ---------- Acciones de los botones ----------
   const ACT = {
     menu: () => { const x = X(); x.q = null; x.seen = []; x.pend = null; return ask({ t: tx("keepQ"), o: MENU() }); },
     new: (q) => { const x = X(); x.pend = null; x.seen = []; x.q = { ...q }; if (q.d !== "supp") { x.q.g ||= x.me.g; if (x.q.size === undefined && x.me.size) x.q.size = x.me.size; } return next(); },
-    set: (s) => { const x = X(); x.q = { ...(x.q || {}), ...s }; x.seen = []; if (s.g) x.me.g = s.g; if (s.kinds?.[0] === "acc") x.q.size = null; if (s.size) x.me.size = s.size; return next(); },
+    set: (s) => { const x = X(); x.q = { ...(x.q || {}), ...s }; x.seen = []; if (s.g) x.me.g = s.g; if (s.kinds?.[0] === "acc") x.q.size = null; if (s.size) x.me.size = s.size; x.ack = ackOf(s); return next(); },
     loose: () => { const x = X(); Object.assign(x.q, { size: null, max: undefined, iso: null }); x.seen = []; return offer(); },
     more: () => offer(), offers, close,
     like: async (h) => { const x = X(), p = await byHandle(h); if (!p) return ACT.menu(); x.pend = null; x.seen = [...new Set([...x.seen, h])]; const k = kindOf(p); x.q = { kinds: [k], g: ["Mujeres", "Hombres"].find((g) => p.tags.includes(g)), size: WEAR.includes(k) ? x.me.size || null : null, iso: null }; return offer(); },
@@ -394,7 +401,7 @@ export function createBrain({ S, say }) {
       return next();
     }
     if ((out.size || out.max || out.g) && x.q && ws.length < 3) return ACT.set({ ...(out.size && { size: out.size }), ...(out.max && { max: out.max }), ...(out.g && { g: out.g }), only: undefined });
-    if (out.max && !x.q) { x.q = { max: out.max }; return ask({ t: tx("offWhich").replace(/ofertas en |Deals on /, ""), o: [o("supp", ["new", { d: "supp", max: out.max, sale: 0 }]), o("wear", ["new", { d: "wear", max: out.max }])] }); }
+    if (out.max && !x.q) { x.q = { max: out.max }; return ask({ t: tx("maxWhich", { m: m0(out.max) }), o: [o("supp", ["new", { d: "supp", max: out.max, sale: 0 }]), o("wear", ["new", { d: "wear", max: out.max }])] }); }
     if (ws.length) {
       const q = { ws };
       if ((await find(q)).length) { x.seen = []; x.pend = null; x.q = q; return offer(); }
