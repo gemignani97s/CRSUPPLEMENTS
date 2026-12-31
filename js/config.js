@@ -40,7 +40,7 @@ export const CONFIG = {
   // en la burbuja de flama y en el filtro de "Compra rápida". Colección vacía = todo se oculta solo.
   // Cuenta regresiva: escribe la fecha de fin en la descripción de la colección en Shopify, p. ej. "Termina: 2026-12-24 23:59"
   // (hora de Monterrey), o ponla aquí en endsAt ("2026-12-24T23:59:00-06:00"). Sin fecha = "Por tiempo limitado".
-  flashSale: { collection: "ventas-relampago", endsAt: "" },
+  flashSale: { collection: "ventas-relampago", endsAt: "", perDay: 3, pool: 12 }, // perDay: productos por día; pool: de los N más vendidos de la colección
 
   // Hero (portada): productos de la colección Best Seller con foto recortada sin fondo (assets/img/hero/*.webp).
   // Si un producto se agota o no existe, se omite. Para cambiarlos: pon el handle y su imagen sin fondo.
@@ -83,7 +83,10 @@ export const CONFIG = {
     area: "64460 Monterrey, N.L.",
     lat: 25.7008219, lng: -100.3427911,
     mapsUrl: "",
-    hours: { es: [], en: [] },
+    hours: {
+      es: ["Lunes a viernes: 11:30 a.m. a 7 p.m.", "Sábado: 12 a 5 p.m.", "Domingo: cerrado"],
+      en: ["Monday to Friday: 11:30 a.m. to 7 p.m.", "Saturday: 12 to 5 p.m.", "Sunday: closed"],
+    },
     phone: "",
   },
 
@@ -126,6 +129,12 @@ export const CONFIG = {
   // El % real lo decide la función de Netlify (WELCOME_PERCENT, 10 por defecto): si lo cambias, cambia los dos.
   // enabled: false = no sale el anuncio · snoozeDays: días sin volver a mostrarlo si lo cierran · delayMs: espera al abrir.
   welcome: { enabled: true, percent: 10, url: "/api/welcome", snoozeDays: 3, delayMs: 1200 },
+
+  // ---------- Chat de ventas ----------
+  // Asistente que guía la compra y contesta dudas (js/chat/, textos en js/chat/texts.js). Sin IA ni costo mensual.
+  // name: apodo del bot · freeShippingFrom: compra mínima del envío gratis (debe coincidir con el descuento automático de Shopify;
+  // 0 = no lo menciona) · tipMs: cuándo sale la invitación (una vez por visita) · enabled: false = se oculta todo.
+  chat: { enabled: true, name: "Spotter", freeShippingFrom: 1599, tipMs: 9000 },
 
   // ---------- Página "Sobre nosotros" (nosotros.html) ----------
   // photos: fotos propias (Bel Cast, tienda, equipo). Ponlas en assets/img/nosotros/ y escribe aquí sus rutas.

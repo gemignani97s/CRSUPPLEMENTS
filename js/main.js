@@ -5,6 +5,7 @@ import { initQuickAdd } from "./ui/quickAdd.js";
 import { initSmoothScroll } from "./ui/smoothScroll.js";
 import { initWelcomePopup } from "./ui/welcomePopup.js";
 import { mountFlashBubble } from "./ui/flashSale.js";
+import { initChat } from "./ui/chatLauncher.js";
 import "./integrations/index.js";
 
 const pages = {
@@ -23,6 +24,7 @@ initQuickAdd();
 initSmoothScroll();
 initWelcomePopup();
 mountFlashBubble();
+initChat();
 const page = document.body.dataset.page;
 pages[page]?.().then((m) => m.init()).catch((e) => {
   console.error(e);

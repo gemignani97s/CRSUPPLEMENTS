@@ -1,4 +1,6 @@
 // Ventas relámpago: colección manual de Shopify (CONFIG.flashSale.collection) con productos elegidos a mano.
+// Cada día se muestran solo 3 (CONFIG.flashSale.perDay), tomados de los más vendidos de la colección
+// (los primeros CONFIG.flashSale.pool por ventas). Rotan solos a medianoche de Monterrey y son los mismos para todos.
 //  - Burbuja flotante en forma de flama (todas las páginas) que lleva a la sección.
 //  - Sección distintiva en el inicio (fondo de brasas, cuenta regresiva opcional).
 //  - El explorador ("Compra rápida" y catálogo) usa getFlashHandles() para su filtro.
@@ -15,14 +17,44 @@ let dataP = null;
 /** { title, description, endsAt: Date|null, items: [productos disponibles con foto] } */
 export function getFlashSale() {
   if (!FS.collection) return Promise.resolve({ items: [] });
-  return dataP ||= getProducts({ collection: FS.collection, sortKey: "MANUAL" })
+  return dataP ||= getProducts({ collection: FS.collection, sortKey: "BEST_SELLING" })
     .then((r) => ({
       title: r.title || "",
       description: r.description || "",
-      items: (r.nodes || []).filter((p) => p.featuredImage && p.availableForSale),
+      items: todays((r.nodes || []).filter((p) => p.featuredImage && p.availableForSale)),
     }))
-    .then((d) => ({ ...d, endsAt: endDate(d.description) }))
+    .then((d) => ({ ...d, endsAt: endDate(d.description), rotates: nextMidnight() }))
     .catch(() => ({ items: [] }));
+}
+
+// ---------- Rotación diaria ----------
+// Fecha y hora "de pared" en Monterrey, sin importar la zona del cliente.
+function mtyParts(date = new Date()) {
+  const f = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Monterrey", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  const o = Object.fromEntries(f.formatToParts(date).map((x) => [x.type, Number(x.value)]));
+  return o; // { year, month, day, hour, minute, second }
+}
+// Siguiente medianoche de Monterrey (cuando cambian los 3 productos).
+function nextMidnight() {
+  const o = mtyParts();
+  const left = ((23 - o.hour) * 3600 + (59 - o.minute) * 60 + (60 - o.second)) * 1000;
+  return new Date(Date.now() + left);
+}
+// Número pseudoaleatorio con semilla (igual para todos los clientes).
+function seeded(seed) {
+  return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+// Los más vendidos se barajan una vez al mes y cada día se toma el siguiente grupo de 3:
+// así rotan todos antes de repetirse y nunca se repite el mismo trío dos días seguidos.
+function todays(list) {
+  const per = FS.perDay || 3;
+  const pool = list.slice(0, Math.max(per, FS.pool || 12));
+  if (pool.length <= per) return pool;
+  const { year, month, day } = mtyParts();
+  const rnd = seeded(year * 100 + month);
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const start = ((day - 1) * per) % pool.length;
+  return Array.from({ length: per }, (_, k) => pool[(start + k) % pool.length]);
 }
 
 /** Set de handles en ventas relámpago (para filtrar). */
@@ -107,18 +139,18 @@ export async function mountFlashSection(root) {
         </div>
         <div class="flash__side">
           <div class="flash__clock" role="timer" aria-live="off"></div>
-          <a class="flash__all" href="catalogo.html?collection=${encodeURIComponent(FS.collection)}">${esc(t("flash.all", { n: d.items.length }))}</a>
         </div>
       </header>
-      <div class="rail flash__rail">${d.items.slice(0, 16).map(productCard).join("")}</div>
+      <div class="flash__grid">${d.items.map(productCard).join("")}</div>
     </div>`;
-  clock($(".flash__clock", root), d.endsAt);
+  // Con fecha de fin (CONFIG o descripción) cuenta hacia ella; si no, hacia el cambio de productos de medianoche.
+  clock($(".flash__clock", root), d.endsAt || d.rotates, !d.endsAt);
 }
 
-function clock(el, end) {
+function clock(el, end, daily = false) {
   if (!end) { el.innerHTML = `<span class="flash__limited">${esc(t("flash.limited"))}</span>`; return; }
   const units = ["d", "h", "m", "s"];
-  el.innerHTML = `<span class="flash__ends">${esc(t("flash.endsIn"))}</span><span class="flash__digits">${units.map((u) =>
+  el.innerHTML = `<span class="flash__ends">${esc(t(daily ? "flash.nextIn" : "flash.endsIn"))}</span><span class="flash__digits">${units.map((u) =>
     `<span class="flash__unit"><b data-u="${u}">00</b><small>${esc(t("flash.u." + u))}</small></span>`).join("")}</span>`;
   el.setAttribute("aria-label", t("flash.endsAt", { date: end.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) }));
   const b = Object.fromEntries(units.map((u) => [u, el.querySelector(`[data-u="${u}"]`)]));
@@ -127,7 +159,7 @@ function clock(el, end) {
     const v = { d: Math.floor(s / 86400), h: Math.floor(s / 3600) % 24, m: Math.floor(s / 60) % 60, s: s % 60 };
     for (const u of units) { const txt = String(v[u]).padStart(2, "0"); if (b[u].textContent !== txt) b[u].textContent = txt; }
     b.d.parentElement.hidden = !v.d;
-    if (s <= 0) { clearInterval(id); el.innerHTML = `<span class="flash__limited">${esc(t("flash.over"))}</span>`; }
+    if (s <= 0) { clearInterval(id); el.innerHTML = `<span class="flash__limited">${esc(t(daily ? "flash.refresh" : "flash.over"))}</span>`; }
   };
   const id = setInterval(tick, 1000);
   tick();

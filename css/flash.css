@@ -137,7 +137,14 @@
 .flash__all:focus-visible { outline: 2px solid var(--fire-yellow); outline-offset: 3px; }
 
 /* Tarjetas dentro de la sección: marco con brillo de fuego */
-.flash__rail { padding: .5rem .25rem 1rem; scrollbar-color: var(--fire-orange) transparent; }
+/* Solo 3 productos al día: 3 columnas en computadora; en celular deslizables (se asoma el siguiente) */
+.flash__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1rem, 2.2vw, 1.75rem); padding: .5rem 0 .5rem; }
+@media (max-width: 699px) {
+  .flash__grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 74%; overflow-x: auto; scroll-snap-type: x mandatory;
+    margin-inline: -1rem; padding: .5rem 1rem 1rem; scroll-padding-inline: 1rem; scrollbar-width: none; }
+  .flash__grid::-webkit-scrollbar { display: none; }
+  .flash__grid > .card { scroll-snap-align: start; }
+}
 .flash .card { border-radius: var(--radius-card); padding: .6rem .6rem .8rem; background: linear-gradient(180deg, rgb(255 255 255 / .06), rgb(255 255 255 / .02));
   border: 1px solid rgb(255 140 40 / .28); transition: transform .25s var(--ease), border-color .25s, box-shadow .25s; }
 .flash .card:hover { transform: translateY(-4px); border-color: rgb(255 160 50 / .7); box-shadow: 0 18px 40px -18px rgb(255 90 20 / .8); }
