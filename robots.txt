@@ -3,4 +3,4 @@ Allow: /
 Disallow: /cuenta
 Disallow: /api/
 
-Sitemap: https://crsupplements.netlify.app/sitemap.xml
+Sitemap: https://crsupplements.shop/sitemap.xml
