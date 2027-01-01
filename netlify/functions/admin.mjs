@@ -3,11 +3,13 @@
 //   read_products, write_products, read_inventory, write_inventory, read_locations,
 //   read_publications, write_publications, write_files
 // Opcional: SHOPIFY_LOCATION_ID (gid://shopify/Location/...) si algún día hay más de una sucursal.
+// Pedidos de salida (acciones orders-*): ver netlify/lib/orders.mjs.
 // Mercado Libre (acciones ml-*): ver netlify/lib/mercadolibre.mjs. Cada movimiento del escáner también se manda a Mercado Libre.
 import { json, adminQuery } from "../lib/shopify.mjs";
 import { validToken, sameOrigin } from "../lib/admin-auth.mjs";
 import { Fail, userErrors, location, adjustStock } from "../lib/inventory.mjs";
 import * as ML from "../lib/mercadolibre.mjs";
+import * as Orders from "../lib/orders.mjs";
 
 const IMG = `preview { image { url(transform: { maxWidth: 240 }) } }`;
 const q = (s) => String(s).replace(/["\\]/g, "").trim();
@@ -244,7 +246,20 @@ const actions = {
   },
 };
 
-const POSTS = new Set(["adjust", "barcode", "upload", "product", "ml-connect", "ml-disconnect", "ml-sync", "ml-link"]);
+// Tras restar o regresar piezas de un pedido, Mercado Libre copia las cantidades nuevas (si está conectado).
+async function mlAfter(after) {
+  if (!ML.mlReady()) return;
+  const st = await ML.readState();
+  await Promise.all(Object.entries(after).map(([item, qty]) => ML.pushStock(item, qty, st).catch(() => {})));
+}
+Object.assign(actions, {
+  async "orders-create"(body) { return { order: await Orders.createOrder(body, { onStock: mlAfter }) }; },
+  async "orders-list"(_, url) { return Orders.listOrders(url.searchParams.get("from"), url.searchParams.get("to")); },
+  async "orders-cancel"(body) { return { order: await Orders.cancelOrder(String(body.id || ""), String(body.month || ""), body.reason, { onStock: mlAfter }) }; },
+  async "orders-retry"(body) { return { order: await Orders.retryStock(String(body.id || ""), String(body.month || ""), { onStock: mlAfter }) }; },
+});
+
+const POSTS = new Set(["adjust", "barcode", "upload", "product", "ml-connect", "ml-disconnect", "ml-sync", "ml-link", "orders-create", "orders-cancel", "orders-retry"]);
 
 export default async (req, context) => {
   if (!sameOrigin(req)) return json(403, { error: "origin" });

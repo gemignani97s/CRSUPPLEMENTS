@@ -190,3 +190,8 @@
 @media (max-width: 699px) { .flash-fab__label { display: none; } } /* en celular solo la flama, para no tapar contenido */
 /* En el inicio va justo debajo de la portada */
 #ventas-relampago { margin-block: clamp(1.75rem, 4vw, 3rem); }
+/* 15% de venta relámpago fuera de la sección: etiqueta en tarjetas, insignia en la ficha, línea del carrito */
+.tag--flash { background: var(--fire-grad) !important; color: #fff; border-color: transparent; font-weight: var(--fw-bold); }
+.flash-badge { display: inline-block; margin-left: .5rem; padding: .2rem .65rem; border-radius: var(--radius-pill); vertical-align: middle;
+  background: var(--fire-grad); color: #fff; font-size: .8125rem; font-weight: var(--fw-bold); }
+.line__price s { display: block; font-size: .8em; font-weight: 400; color: var(--color-muted); }

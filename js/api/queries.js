@@ -62,7 +62,7 @@ const CART = `fragment CartF on Cart {
   buyerIdentity { countryCode }
   cost { subtotalAmount { amount currencyCode } }
   discountCodes { code applicable }
-  lines(first:100) { nodes { id quantity merchandise { ... on ProductVariant {
+  lines(first:100) { nodes { id quantity cost { totalAmount { amount currencyCode } subtotalAmount { amount } } merchandise { ... on ProductVariant {
     id title price { amount currencyCode }
     image { url(transform:{maxWidth:160}) }
     product { title handle } } } } } }`;

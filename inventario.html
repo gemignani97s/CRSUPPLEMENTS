@@ -37,6 +37,7 @@
       <a class="inv-top__brand" href="/" title="Ir a la tienda"><img src="img/logo.png" alt="CR Supplements" width="110" height="44"></a>
       <nav class="inv-tabs" role="tablist">
         <button class="inv-tab" role="tab" data-tab="scan" aria-selected="true">Escanear</button>
+        <button class="inv-tab" role="tab" data-tab="orders" aria-selected="false">Pedidos</button>
         <button class="inv-tab" role="tab" data-tab="new" aria-selected="false">Producto nuevo</button>
         <button class="inv-tab" role="tab" data-tab="ml" aria-selected="false">Mercado Libre</button>
       </nav>
@@ -50,6 +51,12 @@
         <button class="inv-mode inv-mode--out" data-mode="out" role="radio" aria-checked="false"><b>−</b> Salida</button>
         <button class="inv-mode inv-mode--look" data-mode="look" role="radio" aria-checked="false">Consultar</button>
       </div>
+
+      <label class="inv-sale" id="saleToggle" hidden>
+        <input type="checkbox" id="isSale" role="switch">
+        <span class="inv-sale__track" aria-hidden="true"></span>
+        <span class="inv-sale__txt"><b>Es venta</b><small>Junta lo que escanees en un solo pedido con total e impresión</small></span>
+      </label>
 
       <form class="inv-scan" id="scanForm" autocomplete="off">
         <div class="inv-qty" id="qtyBox">
@@ -66,6 +73,38 @@
       <p class="inv-hint" id="scanHint">El lector escribe el código y da Enter solo. Toca aquí para escribirlo a mano.</p>
 
       <div id="scanResult" aria-live="polite"></div>
+
+      <!-- Pedido en curso (Salida + Es venta) -->
+      <section class="inv-card inv-cart" id="cart" hidden>
+        <div class="inv-card__head"><h2>Pedido en curso <span class="inv-cart__count" id="cartCount"></span></h2>
+          <button class="inv-link" id="cartClear" type="button">Vaciar</button></div>
+        <div class="inv-kind" role="radiogroup" aria-label="Tipo de venta">
+          <label class="inv-kind__opt"><input type="radio" name="kind" value="local" checked>
+            <span><b>Venta fuera de la página</b><small>Mostrador, WhatsApp, etc. Baja el inventario.</small></span></label>
+          <label class="inv-kind__opt"><input type="radio" name="kind" value="web">
+            <span><b>Comprobante de pedido web</b><small>Ya se vendió en la tienda en línea. No baja inventario.</small></span></label>
+        </div>
+        <label class="inv-field" id="shopifyOrderField" hidden><span>No. de pedido de Shopify *</span>
+          <input id="cShopify" inputmode="numeric" maxlength="30" placeholder="#1024"></label>
+        <ul class="inv-list inv-cart__lines" id="cartLines"></ul>
+        <div class="inv-row">
+          <label class="inv-field"><span>Cliente</span><input id="cCustomer" maxlength="120" placeholder="Nombre (opcional)"></label>
+          <label class="inv-field"><span>Teléfono</span><input id="cPhone" maxlength="30" inputmode="tel" placeholder="Opcional"></label>
+        </div>
+        <div class="inv-row">
+          <label class="inv-field"><span>Forma de pago</span>
+            <select id="cPayment"><option value="efectivo">Efectivo</option><option value="tarjeta">Tarjeta</option><option value="transferencia">Transferencia</option><option value="mixto">Mixto</option><option value="otro">Otro</option><option value="">Sin especificar</option></select></label>
+          <label class="inv-field"><span>Descuento ($)</span><input id="cDiscount" inputmode="decimal" placeholder="0"></label>
+        </div>
+        <label class="inv-field"><span>Nota</span><input id="cNote" maxlength="500" placeholder="Opcional"></label>
+        <dl class="inv-totals">
+          <div><dt>Subtotal</dt><dd id="tSub">$0.00</dd></div>
+          <div id="tDiscRow" hidden><dt>Descuento</dt><dd id="tDisc">$0.00</dd></div>
+          <div class="inv-totals__grand"><dt>Total</dt><dd id="tTotal">$0.00</dd></div>
+        </dl>
+        <button class="inv-btn inv-btn--primary inv-btn--block inv-btn--lg" id="cartClose" type="button">Cerrar venta</button>
+        <p class="inv-error" id="cartError" role="alert"></p>
+      </section>
 
       <section class="inv-history">
         <div class="inv-history__head"><h2>Movimientos de hoy</h2><button class="inv-link" id="clearHistory" type="button">Limpiar lista</button></div>
@@ -138,6 +177,33 @@
       <div id="newDone" hidden></div>
     </main>
 
+    <!-- ============ Pedidos ============ -->
+    <main class="inv-main" id="tab-orders" hidden>
+      <section class="inv-card inv-ofilters">
+        <input class="inv-search" id="oSearch" type="search" placeholder="Buscar folio, cliente, teléfono, No. de Shopify o producto" aria-label="Buscar pedido">
+        <div class="inv-chips" id="oPeriod" role="radiogroup" aria-label="Fechas">
+          <button type="button" class="inv-chip" data-p="today" aria-pressed="false">Hoy</button>
+          <button type="button" class="inv-chip" data-p="7d" aria-pressed="false">7 días</button>
+          <button type="button" class="inv-chip" data-p="month" aria-pressed="true">Este mes</button>
+          <button type="button" class="inv-chip" data-p="last" aria-pressed="false">Mes pasado</button>
+          <button type="button" class="inv-chip" data-p="custom" aria-pressed="false">Elegir fechas</button>
+        </div>
+        <div class="inv-row" id="oCustom" hidden>
+          <label class="inv-field"><span>Desde</span><input type="date" id="oFrom"></label>
+          <label class="inv-field"><span>Hasta</span><input type="date" id="oTo"></label>
+        </div>
+        <div class="inv-ofilters__grid">
+          <label class="inv-field"><span>Tipo</span><select id="oKind"><option value="">Todos</option><option value="local">Fuera de la página</option><option value="web">Comprobante web</option></select></label>
+          <label class="inv-field"><span>Estado</span><select id="oStatus"><option value="ok">Activos</option><option value="cancelled">Cancelados</option><option value="">Todos</option></select></label>
+          <label class="inv-field"><span>Total mínimo</span><input id="oMin" inputmode="decimal" placeholder="$0"></label>
+          <label class="inv-field"><span>Total máximo</span><input id="oMax" inputmode="decimal" placeholder="Sin límite"></label>
+          <label class="inv-field"><span>Orden</span><select id="oSort"><option value="new">Más recientes</option><option value="old">Más antiguos</option><option value="high">Total mayor</option><option value="low">Total menor</option></select></label>
+        </div>
+      </section>
+      <div class="inv-osum" id="oSummary"></div>
+      <div id="oList"></div>
+    </main>
+
     <!-- ============ Mercado Libre ============ -->
     <main class="inv-main" id="tab-ml" hidden>
       <section class="inv-card" id="mlAccount"><p class="inv-muted">Cargando…</p></section>
@@ -147,5 +213,9 @@
   </div>
 
   <div class="inv-toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog class="inv-dialog" id="orderDialog" aria-label="Detalle del pedido">
+    <div id="orderDetail"></div>
+  </dialog>
+  <div id="printArea" aria-hidden="true"></div>
 </body>
 </html>

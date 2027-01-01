@@ -44,8 +44,8 @@ function dots(on) {
   $(".chat-dots", log)?.remove();
   if (on) { log.insertAdjacentHTML("beforeend", `<div class="chat-dots" aria-label="${esc(tx("typing"))}"><i></i><i></i><i></i></div>`); bottom(); }
 }
-async function say(m) { // un respiro corto para que se lea como plática
-  const left = 380 - (performance.now() - (say.t || 0));
+async function say(m) { // una pausa según el largo del mensaje, para que se lea como plática
+  const left = Math.min(1100, 400 + m.t.length * 4) - (performance.now() - (say.t || 0));
   if (left > 0) await wait(left);
   push({ w: "b", ...m });
   say.t = performance.now();
@@ -98,7 +98,8 @@ function build() {
   root.fit = fit;
 }
 
-export function open(from) {
+/** Abre el chat. Con pick = [acción, etiqueta] (botones del aviso flotante) arranca directo en esa opción. */
+export function open(from, pick) {
   opener = from || document.activeElement;
   if (!root) {
     build();
@@ -106,7 +107,8 @@ export function open(from) {
   }
   root.hidden = false; root.fit();
   document.body.classList.add("chat-open");
-  if (!S.log.length) run(() => brain.hello()); else bottom();
+  if (pick) { if (!S.log.length) brain.meet(); run(() => brain.act(pick[0]), pick[1]); }
+  else if (!S.log.length) run(() => brain.hello()); else bottom();
   // En celular no se enfoca el campo, para que no salga el teclado de golpe.
   (matchMedia("(pointer: fine)").matches ? input : $("[data-close]", root)).focus({ preventScroll: true });
 }

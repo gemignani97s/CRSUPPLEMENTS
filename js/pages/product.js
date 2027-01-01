@@ -6,6 +6,8 @@ import { emit } from "../utils/hooks.js";
 import { CONFIG } from "../config.js";
 import { t } from "../utils/i18n.js";
 import { pointsFor } from "../services/rewards.js";
+import { flashOff, flashPrice } from "../services/flash.js";
+import { loadFlashHandles } from "../ui/flashSale.js";
 
 // Videos que subas al producto en Shopify (archivo de video o YouTube/Vimeo) aparecen bajo la galería.
 function videoBlock(p) {
@@ -103,9 +105,12 @@ export async function init() {
     }));
     const btn = $("#add");
     if (!v) { $("#price").textContent = ""; btn.disabled = true; btn.textContent = t("product.unavailable"); return; }
-    $("#price").innerHTML = money(v.price.amount, v.price.currencyCode) +
-      (Number(v.compareAtPrice?.amount) > Number(v.price.amount) ? ` <s>${money(v.compareAtPrice.amount, v.price.currencyCode)}</s>` : "");
-    const pts = pointsFor(v.price.amount), earn = $("#earn");
+    // Con el 15% de venta relámpago si el producto está en esa colección (se cobra igual en el carrito).
+    const flash = flashOff(p.handle) > 0, now = flashPrice(v.price.amount, p.handle);
+    const ref = Math.max(Number(v.compareAtPrice?.amount || 0), flash ? Number(v.price.amount) : 0);
+    $("#price").innerHTML = money(now, v.price.currencyCode) + (ref > now ? ` <s>${money(ref, v.price.currencyCode)}</s>` : "") +
+      (flash ? ` <span class="flash-badge">⚡ ${esc(t("flash.badge", { n: Math.round(flashOff(p.handle) * 100) }))}</span>` : "");
+    const pts = pointsFor(now), earn = $("#earn");
     earn.hidden = !pts;
     if (pts) earn.innerHTML = `★ ${esc(t("rewards.earnLine", { n: pts }))} · <a href="recompensas.html">${esc(t("rewards.more"))}</a>`;
     if (v.image) $("#main-img").src = v.image.url;
@@ -118,4 +123,5 @@ export async function init() {
     };
   }
   paint();
+  loadFlashHandles().then(() => flashOff(p.handle) && paint());
 }

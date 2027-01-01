@@ -52,6 +52,15 @@ export function initCartDrawer() {
   onCartChange(render);
 }
 
+// Total de la línea ya con descuentos automáticos de Shopify (p. ej. 15% de venta relámpago), con el precio normal tachado.
+function lineTotal(l) {
+  const m = l.merchandise, full = m.price.amount * l.quantity;
+  const paid = Number(l.cost?.totalAmount?.amount ?? full);
+  return paid < full - 0.004
+    ? `<strong class="line__price">${money(paid, m.price.currencyCode)} <s>${money(full, m.price.currencyCode)}</s></strong>`
+    : `<strong>${money(full, m.price.currencyCode)}</strong>`;
+}
+
 function render(cart) {
   const lines = cart?.lines.nodes ?? [];
   $("#cart-lines").innerHTML = lines.length ? lines.map((l) => {
@@ -64,7 +73,7 @@ function render(cart) {
           <button type="button" data-act="dec" aria-label="${esc(t("cart.dec"))}">−</button><span>${l.quantity}</span><button type="button" data-act="inc" aria-label="${esc(t("cart.inc"))}">+</button>
           <button type="button" data-act="rm" class="link">${esc(t("cart.remove"))}</button>
         </div></div>
-      <strong>${money(m.price.amount * l.quantity, m.price.currencyCode)}</strong></div>`;
+      ${lineTotal(l)}</div>`;
   }).join("") : `<p class="empty">${esc(t("cart.empty"))}</p>`;
 
   $("#cart-foot").innerHTML = lines.length ? `

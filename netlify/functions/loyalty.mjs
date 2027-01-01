@@ -1,7 +1,7 @@
 // CR Rewards: canje de puntos (POST /api/rewards/redeem).
 // El navegador manda el token del cliente (Customer Account API); aquí se verifica con Shopify y,
 // con la app "CR Rewards" (Admin API), se descuentan los puntos y se crea un cupón de un solo uso a su nombre.
-import { RULES, json, adminQuery, readLoyalty, writeLoyalty, customerFromToken as customerId } from "../lib/shopify.mjs";
+import { RULES, json, adminQuery, readLoyalty, writeLoyalty, customerFromToken as customerId, COUPON_COLLECTION } from "../lib/shopify.mjs";
 
 const DISCOUNT = `mutation D($d: DiscountCodeBasicInput!) { discountCodeBasicCreate(basicCodeDiscount: $d) {
   codeDiscountNode { id } userErrors { field message } } }`;
@@ -37,8 +37,9 @@ export default async (req) => {
       title: `CR Rewards ${code} (${pts} pts)`, code, startsAt: new Date().toISOString(),
       usageLimit: 1, appliesOncePerCustomer: true,
       context: { customers: { add: [id] } },
-      customerGets: { value: { discountAmount: { amount: value, appliesOnEachItem: false } }, items: { all: true } },
-      combinesWith: { shippingDiscounts: true, orderDiscounts: false, productDiscounts: false },
+      // Descuento por producto sobre todo menos venta relámpago (un solo descuento por producto: el de mayor valor).
+      customerGets: { value: { discountAmount: { amount: value, appliesOnEachItem: false } }, items: { collections: { add: [COUPON_COLLECTION] } } },
+      combinesWith: { shippingDiscounts: true, orderDiscounts: false, productDiscounts: true },
     } });
     const dErr = d.discountCodeBasicCreate.userErrors;
     if (dErr.length) {

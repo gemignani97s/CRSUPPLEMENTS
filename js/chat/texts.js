@@ -1,167 +1,25 @@
-// Textos del chat de ventas (es / en). Van aparte de js/utils/es.js para que solo se descarguen al abrir el chat.
-// **texto** = negritas. OJO: no repetir una clave (la segunda borra a la primera sin avisar). Regla de la casa: preguntar siempre entre dos opciones de compra, nunca de sí o no,
-// y no prometer nada que la tienda no haya confirmado (plazos de entrega, devoluciones, horarios).
+// Elige las frases del chat. Los textos están en texts.es.js y texts.en.js.
+// Cada texto puede tener varias versiones: se usan todas antes de repetir una, y se evita empezar igual que los últimos mensajes.
 import { lang } from "../utils/i18n.js";
+const D = (await (lang === "en" ? import("./texts.en.js") : import("./texts.es.js"))).default;
 
-const es = {
-  sub: "Tu asesor virtual de compras",
-  open: "Abrir chat de ayuda para comprar", closeChat: "Cerrar chat", reset: "Empezar de nuevo", ph: "Escribe qué buscas…", send: "Enviar", typing: "Escribiendo",
-  log: "Conversación", want: "Me lo llevo", details: "Ver detalles", last: "Última pieza", left: "Quedan {n}",
+let mem = { u: {}, o: [] }; // u: versiones ya usadas por texto · o: con qué palabra empezaron los últimos mensajes
+/** Guarda la memoria de frases junto con la plática, para que no se repitan al cambiar de página. */
+export const remember = (S) => { mem = S.v ||= { u: {}, o: [] }; };
+const first = (s) => (s.toLowerCase().match(/[\p{L}\d]+/u) || [""])[0];
 
-  hi: ["¡Hola! Soy **{name}**, te ayudo a encontrar lo tuyo sin dar tantas vueltas. ¿Qué andas buscando hoy, **suplementos** o **ropa**?", "¡Qué onda! Soy **{name}** y te echo la mano con tu compra. ¿Hoy vienes por **suplementos** o por **ropa** para entrenar?"],
-  hiProduct: "¡Hola! Soy **{name}**. Vi que le estás echando ojo a **{p}**.\n¿Te lo pongo en el carrito o te enseño algo parecido para comparar?",
-  again: "Va, empezamos de cero. ¿Qué buscas, **suplementos** o **ropa**?",
-  supp: "Suplementos", wear: "Ropa", offers: "Ver ofertas", doubt: "Tengo una duda",
-  addIt: "Agrégalo", similar: "Enséñame otra",
-
-  goal: ["Cuéntame, ¿qué quieres lograr con tu entrenamiento?", "Va, vamos por los suplementos. ¿Qué es lo que más te interesa ahorita?"],
-  gMuscle: "Ganar músculo", gStrength: "Fuerza (creatina)", gEnergy: "Energía para entrenar", gBurn: "Definir", gRecover: "Recuperarme", gHealth: "Salud y vitaminas", gSnack: "Barras y bebidas",
-  iso: "¿Cómo prefieres tu proteína: **aislada**, que trae menos grasa y carbohidratos, o **whey clásica**?", isoY: "Aislada", isoN: "Whey clásica",
-  energy: "¿Qué se te hace más cómodo, **polvo para preparar** o una **lata lista para tomar**?", enPre: "Pre entreno en polvo", enCan: "Lata lista",
-  health: "¿Qué te gustaría reforzar: **vitaminas y minerales**, u **omegas y colágeno**?", hVit: "Vitaminas y minerales", hOme: "Omegas y colágeno",
-  snack: "¿Qué se te antoja, algo **de comer** o algo **de tomar**?", snEat: "Barras y snacks", snDrink: "Bebidas",
-  gender: ["¿Para quién es, **hombre** o **mujer**?", "¿Buscas ropa de **hombre** o de **mujer**?"], men: "Hombre", women: "Mujer",
-  part: ["¿Qué te hace falta, algo de **arriba** o de **abajo**?", "¿Empezamos por algo de **arriba** o de **abajo**?"], partUp: "De arriba", down: "De abajo", acc: "Accesorios",
-  upM: "¿Cómo te gusta que te quede: suelto tipo **oversized** o pegado de **compresión**?", upW: "¿Qué va más contigo, un **top** ajustado o algo **oversized**?", dnM: "¿Con qué entrenas más a gusto, **joggers** o **shorts**?", dnW: "¿Con qué entrenas más a gusto, **leggings** o **shorts**?",
-  tee: "Oversized", comp: "Compresión", tank: "Sin mangas", hood: "Hoodies", tops: "Tops", jog: "Joggers", sho: "Shorts", leg: "Leggings",
-  size: ["¿Qué talla eres? Así te enseño solo lo que sí hay.", "¿Qué talla usas? Para no enseñarte algo que ya se acabó."], sizeAny: "No estoy seguro",
-  offWhich: "¡Va, a ahorrar! ¿Quieres ver ofertas en **suplementos** o en **ropa**?",
-
-  pair: ["Mira, de estas dos sí tengo{f}. ¿Con cuál te quedas, **{a}** o **{b}**?", "Estas dos van con lo que buscas{f}. ¿Cuál te late más, **{a}** o **{b}**?", "Checa estas dos opciones{f}. ¿Te vas por **{a}** o por **{b}**?"],
-  pairFlash: "Estas dos están en venta relámpago hoy. ¿Con cuál te quedas, **{a}** o **{b}**?",
-  one: ["Me queda justo esta opción{f}: **{a}**. ¿Te la pongo en el carrito o buscamos algo parecido?", "Encontré esta{f}: **{a}**. ¿Te la llevas o te busco algo parecido?"],
-  fSize: " en talla {s}", fMax: " por menos de {m}",
-  both: "Las dos", more: "Ver otras dos", other: "Ver otra cosa",
-  noMore: "Ya te enseñé todo lo que hay de eso. ¿Qué vemos ahora?",
-  none: "Uy, ahorita no me queda nada{f} de eso. ¿Quitamos ese filtro o vemos otra cosa?", noneAll: "Uy, ahorita no me queda nada de eso. ¿Vemos **suplementos** o **ropa**?", noFilter: "Quitar filtros",
-  notFound: "Mmm, no encontré “{q}” en la tienda. ¿Lo busco con otro nombre o te voy guiando yo? También puedes preguntar por él en Instagram.", guide: "Guíame",
-
-  forP: "Para **{p}**: {q}",
-  opt2: "¿**{a}** o **{b}**?", optN: "¿Cuál prefieres en **{o}**?", optNext: "¿Y en **{o}**?", optNext2: "¿**{a}** o **{b}**?",
-  gone: "Híjole, ese se acaba de agotar. ¿Te enseño algo parecido o vemos otra cosa?", inCart: "Ya tienes en tu carrito la última pieza de **{p}**.",
-  qty: ["¿Te llevas **1** o de una vez **{n}** por {m}?", "¿Quieres **1** o te surtes con **{n}** por {m}?"], qtyShip: "¿Te llevas **1** o **{n}** por {m}? Te lo digo porque con {n} ya no pagas envío.",
-  q1: "Solo 1", qn: "Van {n}",
-  flav: "De {a} me queda solo una pieza. ¿Te llevas esa, o le sumas también **{b}** para que te dure más?", flavY: "También {b}", flavN: "Solo {a}",
-  combo: "¿Te llevas solo **{a}**, o lo acompañas con **{b}** ({m})? Van muy bien juntos.", comboN: "Solo este", comboY: "Con {b}",
-  added: ["¡Listo! **{p}** ya está en tu carrito. Vas en {m}.", "¡Va! Ya te puse **{p}** en el carrito. Llevas {m}."], addedN: ["¡Listo! Ya te puse las {n} piezas en el carrito. Vas en {m}.", "¡Va! {n} piezas en tu carrito. Llevas {m}."],
-  up: "Para completar: ¿le sumamos **{a}** o **{b}**?", upShip: "Oye, te faltan solo **{g}** para que el envío te salga gratis. ¿Qué le sumamos, **{a}** o **{b}**?", upFree: ["Y ya tienes el envío gratis, así que puedes sumar algo sin pagar más por eso. ¿Te late **{a}** o **{b}**?", "El envío ya va por nuestra cuenta. ¿Aprovechas y le sumas **{a}** o **{b}**?"],
-  upNo: "Así estoy bien",
-  close: "Tu carrito va en **{m}**. ¿Pagas de una vez o lo revisas primero?", closeGap: "Tu carrito va en **{m}** (te faltan {g} para el envío gratis). ¿Pagas de una vez o lo revisas primero?",
-  first: "\nPor cierto, si es tu primera compra, entra a tu cuenta antes de pagar y te descontamos el **{n}%**.",
-  pay: "Pagar ahora", view: "Ver mi carrito", keep: "Agregar algo más", signin: "Usar mi {n}%",
-  keepQ: "Va, ¿qué más vemos, **suplementos** o **ropa**?", going: "¡Excelente! Te llevo a la página de pago…", opened: "Ahí está tu carrito. Si quieres sumar algo más, aquí ando.",
-  emptyCart: "Todavía no llevas nada en el carrito. ¿Por dónde empezamos, **suplementos** o **ropa**?",
-  err: "Uy, se me fue la conexión con la tienda. ¿Lo intento otra vez o prefieres ver el catálogo?", retry: "Intentar otra vez", catalog: "Ver catálogo",
-  addErr: "No pude ponerlo en tu carrito: {e}\n¿Te enseño otra opción o revisas lo que llevas?",
-
-  faqQ: "Claro, dime. ¿Sobre qué es tu duda?", fShip: "Envíos", fPay: "Formas de pago", fLoc: "Dónde están", fTrack: "Mi pedido", fDisc: "Descuentos y puntos", fOrig: "¿Son originales?", fRet: "Cambios", fHuman: "Hablar con alguien",
-  next: ["¿En qué te ayudo ahora?", "¿Qué te gustaría ver?"],
-  a_ship: "Claro, enviamos a todo México. Normalmente llega en **2 a 3 días hábiles**, aunque puede variar. Desde **{free}** el envío es gratis y se aplica solo; si llevas menos, ves el costo al poner tu dirección.",
-  a_pay: "Puedes pagar con Visa o Mastercard, Apple Pay, Google Pay, Shop Pay o Mercado Pago. Al pagar te salen todas y eliges la que quieras.",
-  a_loc: "Estamos en **{addr}**.", a_hours: "\n{h}.\nEn días festivos puede cambiar; confírmalo en Instagram.", a_noHours: "No tengo el horario confirmado. Pregúntalo por Instagram antes de venir.",
-  a_orig: "Sí, sin pendiente: todo es **100% original**, de las marcas que ya conoces.",
-  a_ret: "Te soy sincero: por ahora no manejamos cambios ni devoluciones. Si dudas de la talla o el sabor, mejor pregúntanos por Instagram antes de comprar. Y si tu pedido llega con algún problema, mándanos ahí tu número de pedido.",
-  a_inv: "Eso lo ve directo el equipo. Mándales por Instagram tu número de pedido.",
-  a_track: "Entra a **Mi cuenta** y ahí ves cómo va tu pedido y su rastreo. No necesitas contraseña, te llega un código al correo.",
-  a_disc: "Hay varias formas de que te salga más barato:{w}\n• **Envío gratis** desde {free}.\n• **Puntos**: ganas 1 por cada {per}, y con {pts} puntos tienes {val} para tu siguiente compra.\n• ¿Tienes un código? Lo pones al pagar.",
-  a_discW: "\n• **{n}%** en tu primera compra, al entrar con tu cuenta.",
-  a_acct: "Es fácil: entras con un código que te llega al correo, o con Shop. Si todavía no tienes cuenta, se crea en ese momento.",
-  a_human: "Claro, por Instagram o Facebook te contesta alguien del equipo.",
-  a_whole: "Los precios de mayoreo te los pasa el equipo por Instagram. Escríbeles y diles qué te interesa.",
-  a_health: "Gracias por decírmelo. Ahí prefiero no recomendarte nada por mi cuenta: antes de tomar cualquier suplemento, platícalo con tu médico o nutriólogo. Mientras, si quieres te enseño ropa.",
-  a_use: "Lo mejor es seguir la porción que dice la etiqueta, porque cambia según la marca. Si tomas algún medicamento o tienes una condición, pregúntale antes a tu médico.",
-  a_caf: "Los pre entrenos, quemadores y bebidas de energía casi siempre traen cafeína. Revisa la etiqueta y no combines dos con estimulantes. La creatina y la proteína en polvo normalmente no traen.",
-  a_creat: "La **creatina** te ayuda a rendir más en esfuerzos cortos y pesados, como levantar pesas. Se toma todos los días.",
-  a_prot: "La **proteína** te ayuda a llegar a lo que tu cuerpo necesita al día para construir músculo. La aislada trae menos grasa y carbohidratos que la whey clásica.",
-  a_pre: "El **pre entreno** te lo tomas antes de entrenar para llegar con más energía y enfoque. Casi todos traen cafeína.",
-  a_sizeg: "No tengo las medidas exactas de cada prenda, y no te quiero mal informar. Dime qué talla usas normalmente y te enseño lo que hay; si dudas, por Instagram te orientan.",
-  a_who: "Soy **{name}**, el asistente virtual de la tienda. No soy una persona, pero me sé el catálogo y lo que hay disponible. Si prefieres hablar con alguien del equipo, escríbeles por Instagram.",
-  a_thanks: ["¡A ti! Aquí ando para lo que necesites.", "¡De nada, para eso estoy!"], a_bye: "¡Gracias por pasar! Te guardo tu carrito por si regresas.",
-  lIG: "Escríbenos y síguenos en Instagram", lFollow: "Síguenos en Instagram", lFB: "Facebook", lMap: "Cómo llegar", lAcct: "Ir a Mi cuenta", lRew: "Ver recompensas", lPick: "Entonces, ¿con cuál te quedas, **{a}** o **{b}**?",
-  noted: "Anotado{f}.", yes1: "¿Cuál de las dos te pongo, la primera o la segunda?",
-  nice: ["¡Buena elección!", "¡Esa es muy buena opción!", "¡Va!", "¡Excelente!"], ackSize: "Perfecto, talla {s}.", ackMen: "Va, para hombre.", ackWomen: "Va, para mujer.",
-  ackMuscle: "¡Buenísimo, vamos por ese músculo!", ackStrength: "¡Eso! Para fuerza, la creatina es de lo más usado.", ackEnergy: "Va, para que llegues con todo.", ackBurn: "Va, a definir. Esto acompaña tu dieta y tu entrenamiento.", ackRecover: "Muy bien, descansar y recuperarte también cuenta.", ackHealth: "Qué bien que te cuides.", ackSnack: "Va, algo rico para el camino.",
-  save: " **{b}** te sale en {m} menos.", maxWhich: "Va, hasta {m}. ¿Lo buscamos en **suplementos** o en **ropa**?",
-};
-
-const en = {
-  sub: "Your virtual shopping assistant",
-  open: "Open shopping help chat", closeChat: "Close chat", reset: "Start over", ph: "What are you looking for?", send: "Send", typing: "Typing",
-  log: "Conversation", want: "I want it", details: "Details", last: "Last one", left: "{n} left",
-  hi: ["Hi! I'm **{name}**, I'll help you find the right thing fast. What are you after today, **supplements** or **apparel**?", "Hey there! I'm **{name}**, here to help you shop. Are you here for **supplements** or **gym clothes**?"],
-  hiProduct: "Hi! I'm **{name}**. I see you've got your eye on **{p}**.\nShould I put it in your cart, or show you something similar to compare?",
-  again: "Okay, fresh start. What are you after, **supplements** or **apparel**?",
-  supp: "Supplements", wear: "Apparel", offers: "See deals", doubt: "I have a question",
-  addIt: "Add it", similar: "Show me another",
-  goal: ["So tell me, what do you want to get out of your training?", "Supplements it is. What matters most to you right now?"],
-  gMuscle: "Build muscle", gStrength: "Strength (creatine)", gEnergy: "Workout energy", gBurn: "Get lean", gRecover: "Recovery", gHealth: "Health & vitamins", gSnack: "Bars & drinks",
-  iso: "How do you like your protein: **isolate**, with less fat and carbs, or **classic whey**?", isoY: "Isolate", isoN: "Classic whey",
-  energy: "What's easier for you, a **powder to mix** or a **ready-to-drink can**?", enPre: "Pre-workout powder", enCan: "Ready-to-drink",
-  health: "What would you like to cover: **vitamins & minerals**, or **omegas & collagen**?", hVit: "Vitamins & minerals", hOme: "Omegas & collagen",
-  snack: "Something to **eat** or to **drink**?", snEat: "Bars & snacks", snDrink: "Drinks",
-  gender: ["Who's it for, **men** or **women**?", "Are we looking at **men's** or **women's**?"], men: "Men", women: "Women",
-  part: ["What do you need, a **top** or a **bottom**?", "Shall we start with a **top** or a **bottom**?"], partUp: "Top", down: "Bottom", acc: "Accessories",
-  upM: "How do you like the fit: loose and **oversized**, or tight **compression**?", upW: "What's more you, a fitted **top** or something **oversized**?", dnM: "What do you train best in, **joggers** or **shorts**?", dnW: "What do you train best in, **leggings** or **shorts**?",
-  tee: "Oversized", comp: "Compression", tank: "Sleeveless", hood: "Hoodies", tops: "Tops", jog: "Joggers", sho: "Shorts", leg: "Leggings",
-  size: ["What's your size? I'll only show you what's in stock.", "What size do you wear? I don't want to show you something that's gone."], sizeAny: "Not sure",
-  offWhich: "Deals on **supplements** or **apparel**?",
-  pair: ["I've got these two in stock{f}. Which one are you taking, **{a}** or **{b}**?", "These two fit what you're after{f}. Which do you like better, **{a}** or **{b}**?", "Take a look at these two{f}. Going with **{a}** or **{b}**?"],
-  pairFlash: "These two are in today's flash sale. Which one are you taking, **{a}** or **{b}**?",
-  one: "Here's what I've got{f}: **{a}**. Should I put it in your cart, or look for something similar?",
-  fSize: " in size {s}", fMax: " under {m}",
-  both: "Both", more: "Show two more", other: "Something else",
-  noMore: "You've seen everything I have like that. What shall we look at now?",
-  none: "Ah, I'm out of those right now{f}. Drop the filter, or look at something else?", noneAll: "Ah, I'm out of those right now. Shall we look at **supplements** or **apparel**?", noFilter: "Drop filters",
-  notFound: "Hmm, I couldn't find “{q}” in the store. Want to try another name, or shall I guide you? You can also ask about it on Instagram.", guide: "Guide me",
-  forP: "For **{p}**: {q}",
-  opt2: "**{a}** or **{b}**?", optN: "Which **{o}** do you prefer?", optNext: "And **{o}**?", optNext2: "**{a}** or **{b}**?",
-  gone: "Ah, that one just sold out. Want something similar, or something else?", inCart: "The last **{p}** is already in your cart.",
-  qty: "Just **1**, or make it **{n}** for {m}?", qtyShip: "Just **1**, or **{n}** for {m}? I mention it because with {n} you don't pay shipping.",
-  q1: "Just 1", qn: "Make it {n}",
-  flav: "I've only got one {a} left. Just that one, or add **{b}** too so it lasts longer?", flavY: "Add {b} too", flavN: "Just {a}",
-  combo: "Just **{a}**, or pair it with **{b}** ({m})? They go really well together.", comboN: "Just this", comboY: "With {b}",
-  added: ["Done! **{p}** is in your cart. You're at {m}.", "Got it! I put **{p}** in your cart. That's {m} so far."], addedN: ["Done! Your {n} items are in the cart. You're at {m}.", "Got it! {n} items in your cart. That's {m} so far."],
-  up: "To round it off: shall we add **{a}** or **{b}**?", upShip: "By the way, you're only **{g}** away from free shipping. What should we add, **{a}** or **{b}**?", upFree: "And your shipping is already free, so adding something won't cost you extra there. **{a}** or **{b}**?",
-  upNo: "I'm good",
-  close: "Your cart is at **{m}**. Check out now or review it first?", closeGap: "Your cart is at **{m}** ({g} away from free shipping). Check out now or review it first?",
-  first: "\nBy the way, if this is your first order, sign in before paying and we'll take **{n}%** off.",
-  pay: "Check out now", view: "View my cart", keep: "Add something else", signin: "Use my {n}%",
-  keepQ: "Sure, what's next, **supplements** or **apparel**?", going: "Great! Taking you to checkout…", opened: "There's your cart. I'm right here if you want to add anything.",
-  emptyCart: "Nothing in your cart yet. Where shall we start, **supplements** or **apparel**?",
-  err: "Oops, I lost the connection to the store. Should I try again, or would you rather browse the catalog?", retry: "Try again", catalog: "Browse catalog",
-  addErr: "I couldn't add it: {e}\nSee another option or check your cart?",
-  faqQ: "Sure, go ahead. What's it about?", fShip: "Shipping", fPay: "Payment", fLoc: "Location", fTrack: "My order", fDisc: "Discounts & points", fOrig: "Is it authentic?", fRet: "Exchanges", fHuman: "Talk to someone",
-  next: ["How can I help you now?", "What would you like to see?"],
-  a_ship: "Sure, we ship all over Mexico. It usually arrives in **2 to 3 business days**, though that can vary. From **{free}** shipping is free automatically; below that, you'll see the cost once you enter your address.",
-  a_pay: "Pay with Visa or Mastercard, Apple Pay, Google Pay, Shop Pay or Mercado Pago. All options show on the secure checkout page.",
-  a_loc: "We're at **{addr}**.", a_hours: "\n{h}.\nHours may change on holidays; check on Instagram.", a_noHours: "I don't have confirmed hours. Please ask on Instagram before coming.",
-  a_orig: "Yes, no worries: everything is **100% authentic**, from the brands you know.",
-  a_ret: "To be honest, we don't offer exchanges or returns right now. If you're unsure about size or flavor, ask us on Instagram before buying. And if something's wrong with your order, send us your order number there.",
-  a_inv: "Invoices are handled by the team. Message them on Instagram with your order number.",
-  a_track: "In **My account** you'll see your order, its status and tracking. Sign in with a code sent to your email, no password.",
-  a_disc: "Ways to pay less:{w}\n• **Free shipping** from {free}.\n• **Points**: 1 per {per}; {pts} points are worth {val} on your next order.\n• Got a code? Enter it at checkout.",
-  a_discW: "\n• **{n}%** off your first order when you sign in.",
-  a_acct: "Sign in with a code sent to your email, or with Shop. If you don't have an account, one is created.",
-  a_human: "Of course. The team replies on Instagram or Facebook.",
-  a_whole: "Wholesale prices are handled by the team on Instagram.",
-  a_health: "Thanks for telling me. I'd rather not recommend anything here on my own: please talk to your doctor or dietitian before taking any supplement. In the meantime, I can show you apparel.",
-  a_use: "Follow the serving size on your product's label, since it varies by brand. If you take medication or have a condition, ask your doctor.",
-  a_caf: "Pre-workouts, fat burners and energy drinks usually contain caffeine. Check the amount on the label and don't combine two stimulants. Creatine and protein powder usually have none.",
-  a_creat: "**Creatine** helps performance in short, intense efforts like lifting. It's taken daily.",
-  a_prot: "**Protein** helps you reach the daily amount you need to build muscle. Isolate has less fat and carbs than classic whey.",
-  a_pre: "**Pre-workout** is taken before training for more energy and focus. Most contain caffeine.",
-  a_sizeg: "I don't have exact measurements for each item, and I don't want to mislead you. Tell me your usual size and I'll show what's in stock; if in doubt, ask on Instagram.",
-  a_who: "I'm **{name}**, the store's virtual assistant. I'm not a person, but I know the catalog and what's in stock. If you'd rather talk to someone on the team, message them on Instagram.",
-  a_thanks: ["Anytime! I'm here if you need me.", "You're welcome!"], a_bye: "Thanks for stopping by! Your cart is saved.",
-  lIG: "Message and follow us on Instagram", lFollow: "Follow us on Instagram", lFB: "Facebook", lMap: "Directions", lAcct: "Go to My account", lRew: "See rewards", lPick: "So, which one are you taking, **{a}** or **{b}**?",
-  noted: "Noted{f}.", yes1: "Which one should I add, the first or the second?",
-  nice: ["Good choice!", "That's a great pick!", "Nice!", "Excellent!"], ackSize: "Perfect, size {s}.", ackMen: "Okay, men's.", ackWomen: "Okay, women's.",
-  ackMuscle: "Love it, let's build that muscle!", ackStrength: "Nice! For strength, creatine is one of the most used.", ackEnergy: "Okay, let's get you going.", ackBurn: "Okay, getting lean. This goes along with your diet and training.", ackRecover: "Good call, recovery counts too.", ackHealth: "Good on you for taking care of yourself.", ackSnack: "Okay, something tasty for the road.",
-  save: " **{b}** is {m} less.", maxWhich: "Okay, up to {m}. Shall we look in **supplements** or **apparel**?",
-};
-
-const D = lang === "en" ? en : es;
-// Un texto puede ser una lista: se elige una frase al azar, sin repetir la anterior, para que no suene a grabación.
-const was = {};
-const one = (k) => { const s = D[k] ?? es[k] ?? k; if (!Array.isArray(s)) return s; let i = Math.floor(Math.random() * s.length); if (i === was[k]) i = (i + 1) % s.length; return s[was[k] = i]; };
-export const tx = (k, v = {}) => String(one(k)).replace(/\{(\w+)\}/g, (m, x) => (x in v ? v[x] : m));
+function one(k) {
+  const s = D[k] ?? k;
+  if (!Array.isArray(s)) return s;
+  let used = mem.u[k] ||= [];
+  if (used.length >= s.length) used = mem.u[k] = used.slice(-1);
+  const free = s.map((_, i) => i).filter((i) => !used.includes(i));
+  const fresh = free.filter((i) => !mem.o.includes(first(s[i])));
+  const pool = fresh.length ? fresh : free, i = pool[Math.floor(Math.random() * pool.length)];
+  used.push(i);
+  mem.o = [...mem.o, first(s[i])].slice(-4);
+  return s[i];
+}
+// En español, "y Iso" → "e Iso" y "o Origin" → "u Origin"; y un nombre cortado con "…" no lleva otro punto.
+const polish = (s) => (lang === "en" ? s : s.replace(/ y (\**)(?=[Ii](?![aeou]))/g, " e $1").replace(/ o (\**)(?=[Oo])/g, " u $1")).replace(/…(\**)\./g, "…$1");
+export const tx = (k, v = {}) => polish(String(one(k)).replace(/\{(\w+)\}/g, (m, x) => (x in v ? v[x] : m)));

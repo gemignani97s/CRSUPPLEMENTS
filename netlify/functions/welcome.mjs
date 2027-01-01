@@ -5,7 +5,7 @@
 // Es seguro llamarlo varias veces: si ya tiene cupón, devuelve el mismo.
 // Cuando paga su primera compra, el webhook (rewards-webhook.mjs) lo marca como usado, o lo borra si no lo usó.
 // Se combina con descuentos de envío y de producto (ofertas), NO con cupones de CR Rewards.
-import { RULES, json, adminQuery, customerFromToken, readWelcome, writeWelcome } from "../lib/shopify.mjs";
+import { RULES, json, adminQuery, customerFromToken, readWelcome, writeWelcome, COUPON_COLLECTION } from "../lib/shopify.mjs";
 
 const DISCOUNT = `mutation D($d: DiscountCodeBasicInput!) { discountCodeBasicCreate(basicCodeDiscount: $d) {
   codeDiscountNode { id } userErrors { field message } } }`;
@@ -38,13 +38,14 @@ export default async (req) => {
     const lock = await writeWelcome(id, { status: "creating", date }, cur.exists ? cur.digest : undefined);
     if (lock.length) return json(409, { error: "retry" });
 
-    // 2) Cupón personal: 10% a todo el pedido, un uso, solo para este cliente.
+    // 2) Cupón personal: 10% a todo menos venta relámpago, un uso, solo para este cliente.
     const code = newCode(), percent = RULES.welcomePercent;
     const d = await adminQuery(DISCOUNT, { d: {
       title: `Bienvenida ${percent}% ${code}`, code, startsAt: date,
       usageLimit: 1, appliesOncePerCustomer: true,
       context: { customers: { add: [id] } },
-      customerGets: { value: { percentage: percent / 100 }, items: { all: true } },
+      // Por producto, sobre todo menos venta relámpago (ahí ya va el 15%); combina con el 15% en otros productos.
+      customerGets: { value: { percentage: percent / 100 }, items: { collections: { add: [COUPON_COLLECTION] } } },
       combinesWith: { shippingDiscounts: true, productDiscounts: true, orderDiscounts: false },
     } });
     const dErr = d.discountCodeBasicCreate.userErrors;

@@ -8,6 +8,10 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 export const SHOP = process.env.SHOPIFY_SHOP || "8k2p6g-v1.myshopify.com";
 export const API = "2025-10";
 export const NS = "loyalty";
+// Colección automática de Shopify "Sin venta relámpago (para cupones)": todo el catálogo menos la colección
+// ventas-relampago. Los cupones (bienvenida y puntos) se aplican solo a estos productos, así nunca se juntan
+// con el 15% de venta relámpago, pero sí valen para el resto del carrito.
+export const COUPON_COLLECTION = process.env.COUPON_COLLECTION_ID || "gid://shopify/Collection/365752549553";
 
 // Reglas: deben coincidir con CONFIG.rewards en js/config.js.
 export const RULES = {

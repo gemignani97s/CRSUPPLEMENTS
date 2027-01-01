@@ -1,5 +1,6 @@
 // Apartado privado de inventario: escáner (entrada / salida / consulta), asignar códigos y crear productos.
 // Habla solo con las funciones de Netlify /api/admin-login y /api/admin/* (Admin API de Shopify vía la app CR Rewards).
+// Salida + "Es venta": arma un pedido (venta fuera de la página o comprobante de pedido web) y pestaña Pedidos con historial.
 // Pestaña Mercado Libre: conectar la cuenta, vincular publicaciones y ver las ventas que descontaron stock.
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -25,6 +26,10 @@ const ERRORS = {
   "no-location": "No se encontró la sucursal en Shopify.",
   size: "La foto es demasiado grande.",
   server: "Shopify no respondió bien. Intenta de nuevo.",
+  busy: "Otro dispositivo guardó al mismo tiempo. Intenta de nuevo.",
+  empty: "El pedido no tiene productos.",
+  "shopify-order": "Escribe el número de pedido de Shopify.",
+  "not-pending": "Ese pedido ya no está pendiente.",
   "ml-env": "Faltan ML_CLIENT_ID y ML_CLIENT_SECRET en Netlify.",
   "ml-not-connected": "La cuenta de Mercado Libre no está conectada.",
   "ml-api": "Mercado Libre no aceptó el cambio.",
@@ -102,6 +107,8 @@ function showTab(name) {
   $("#tab-scan").hidden = name !== "scan";
   $("#tab-new").hidden = name !== "new";
   $("#tab-ml").hidden = name !== "ml";
+  $("#tab-orders").hidden = name !== "orders";
+  if (name === "orders") loadOrders();
   if (name === "scan") focusScan();
   if (name === "ml") loadMl();
   window.scrollTo({ top: 0 });
@@ -122,6 +129,7 @@ function setMode(m) {
   document.body.dataset.mode = m;
   $("#qtyBox").hidden = m === "look";
   $("#scanForm button[type=submit]").textContent = m === "look" ? "Buscar" : m === "in" ? "Sumar" : "Restar";
+  renderSaleMode();
   focusScan();
 }
 $$(".inv-mode").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
@@ -165,6 +173,7 @@ async function handleScan(code, delta) {
 }
 
 async function applyTo(v, delta, code) {
+  if (saleActive()) return addLine(v, Math.abs(delta) || qty());
   if (!delta) { beep(true); result.innerHTML = variantCard(v, { note: "Consulta" }); return; }
   if (delta < 0 && v.available !== null && v.available + delta < 0 &&
       !confirm(`${v.product} ${v.variant}\nEn Shopify hay ${v.available}. ¿Restar ${-delta} de todas formas? (quedaría en negativo)`)) {
@@ -280,7 +289,7 @@ async function searchAssign(text, code, delta) {
   try {
     const { matches } = await api("search", { params: { q: text } });
     if (!matches.length) { list.innerHTML = `<li class="inv-muted">Sin resultados.</li>`; return; }
-    const label = delta > 0 ? `Asignar y sumar ${delta}` : delta < 0 ? `Asignar y restar ${-delta}` : "Asignar";
+    const label = saleActive() ? "Asignar y agregar al pedido" : delta > 0 ? `Asignar y sumar ${delta}` : delta < 0 ? `Asignar y restar ${-delta}` : "Asignar";
     list.innerHTML = matches.map((m, i) => `<li class="inv-assign">
       ${m.image ? `<img src="${esc(m.image)}" alt="" width="48" height="48">` : `<span class="inv-assign__noimg"></span>`}
       <span class="inv-assign__txt">${esc(m.product)}${m.variant ? ` <small>${esc(m.variant)}</small>` : ""}
@@ -654,6 +663,329 @@ async function syncMl() {
     renderMl(parts.join(" · "));
   } catch (e) { toast(errText(e), "bad"); if (b) { b.disabled = false; b.textContent = "Vincular y emparejar stock"; } }
 }
+
+// ======================================================================
+//  VENTAS (Salida + "Es venta") Y PEDIDOS
+// ======================================================================
+const CART_KEY = "crInvCart";
+const KIND = { local: "Fuera de la página", web: "Pedido web" };
+const PAY = { efectivo: "Efectivo", tarjeta: "Tarjeta", transferencia: "Transferencia", mixto: "Mixto", otro: "Otro", "": "—" };
+const STOCK = { applied: "Inventario descontado", none: "No baja inventario (ya lo bajó Shopify)", pending: "Inventario pendiente de descontar",
+  partial: "Inventario descontado en parte", failed: "No se pudo descontar el inventario", returning: "Regresando piezas…",
+  returned: "Piezas regresadas al inventario", "return-failed": "No se pudieron regresar las piezas" };
+const num = (v) => { const n = Number(String(v ?? "").replace(/[$,\s]/g, "")); return Number.isFinite(n) && n >= 0 ? n : 0; };
+const newKey = () => (crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/[^\w-]/g, "");
+const dayKey = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const monthOf = (d) => `m${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+
+let saleOn = localStorage.getItem("crInvSale") === "1";
+const saleActive = () => mode === "out" && saleOn;
+let cart = null;
+try { cart = JSON.parse(localStorage.getItem(CART_KEY) || "null"); } catch {}
+if (!cart?.key) cart = { key: newKey(), kind: "local", lines: [] };
+
+$("#isSale").checked = saleOn;
+$("#isSale").addEventListener("change", (e) => { saleOn = e.target.checked; localStorage.setItem("crInvSale", saleOn ? "1" : "0"); renderSaleMode(); focusScan(); });
+
+function renderSaleMode() {
+  $("#saleToggle").hidden = mode !== "out";
+  const on = saleActive();
+  document.body.classList.toggle("is-sale", on);
+  $("#cart").hidden = !on;
+  if (on) $("#scanForm button[type=submit]").textContent = "Agregar";
+  renderCart();
+}
+
+function saveCart() {
+  cart.kind = $("input[name=kind]:checked").value;
+  cart.shopifyOrder = $("#cShopify").value; cart.customer = $("#cCustomer").value; cart.phone = $("#cPhone").value;
+  cart.payment = $("#cPayment").value; cart.discount = $("#cDiscount").value; cart.note = $("#cNote").value;
+  localStorage.setItem(CART_KEY, JSON.stringify(cart));
+}
+function fillCartFields() {
+  $(`input[name=kind][value="${cart.kind === "web" ? "web" : "local"}"]`).checked = true;
+  $("#cShopify").value = cart.shopifyOrder || ""; $("#cCustomer").value = cart.customer || ""; $("#cPhone").value = cart.phone || "";
+  $("#cPayment").value = cart.payment ?? "efectivo"; $("#cDiscount").value = cart.discount || ""; $("#cNote").value = cart.note || "";
+}
+const cartTotals = () => {
+  const sub = cart.lines.reduce((s, l) => s + num(l.price) * l.qty, 0);
+  const disc = Math.min(sub, num($("#cDiscount").value));
+  return { sub, disc, total: sub - disc, pieces: cart.lines.reduce((s, l) => s + l.qty, 0) };
+};
+
+function addLine(v, n) {
+  let l = cart.lines.find((x) => x.variantId === v.id);
+  if (l) { l.qty = Math.min(999, l.qty + n); cart.lines.splice(cart.lines.indexOf(l), 1); cart.lines.unshift(l); }
+  else cart.lines.unshift(l = { variantId: v.id, inventoryItemId: v.inventoryItemId, product: v.product, variant: v.variant, barcode: v.barcode,
+    image: v.image, price: Number(v.price), qty: n, available: v.available });
+  l.available = v.available;
+  beep(true);
+  saveCart(); renderCart();
+  result.innerHTML = variantCard(v, { note: `Agregado al pedido · ${l.qty} en total` });
+  const row = $(`#cartLines [data-id="${CSS.escape(v.id)}"]`);
+  row?.classList.add("is-new");
+}
+
+function renderCart() {
+  if ($("#cart").hidden) return;
+  const web = $("input[name=kind]:checked").value === "web";
+  $("#shopifyOrderField").hidden = !web;
+  $("#cart").classList.toggle("is-web", web);
+  const ul = $("#cartLines");
+  ul.innerHTML = cart.lines.length ? cart.lines.map((l) => {
+    const short = !web && l.available !== null && l.available !== undefined && l.qty > l.available;
+    return `<li class="inv-cline" data-id="${esc(l.variantId)}">
+      ${l.image ? `<img src="${esc(l.image)}" alt="" width="52" height="52">` : `<span class="inv-cline__noimg"></span>`}
+      <span class="inv-cline__txt">${esc(l.product)}${l.variant ? ` <small>${esc(l.variant)}</small>` : ""}
+        ${short ? `<small class="inv-error">En Shopify solo hay ${esc(l.available)}</small>` : ""}</span>
+      <label class="inv-cline__price"><span class="sr-only">Precio</span><input data-f="price" inputmode="decimal" value="${esc(l.price)}"></label>
+      <span class="inv-cline__qty"><button type="button" data-q="-1" aria-label="Menos">−</button><b>${l.qty}</b><button type="button" data-q="1" aria-label="Más">+</button></span>
+      <b class="inv-cline__total">${mxn(num(l.price) * l.qty)}</b>
+      <button type="button" class="inv-cline__del" data-del aria-label="Quitar">×</button>
+    </li>`;
+  }).join("") : `<li class="inv-muted inv-cart__empty">Escanea los productos de la venta. Cada código se agrega aquí.</li>`;
+  const t = cartTotals();
+  $("#cartCount").textContent = t.pieces ? `· ${t.pieces} pieza${t.pieces === 1 ? "" : "s"}` : "";
+  $("#tSub").textContent = mxn(t.sub); $("#tDisc").textContent = `−${mxn(t.disc)}`; $("#tDiscRow").hidden = !t.disc; $("#tTotal").textContent = mxn(t.total);
+  $("#cartClose").textContent = web ? "Guardar comprobante" : "Cerrar venta y bajar inventario";
+  $("#cartClose").disabled = !cart.lines.length;
+}
+$("#cartLines").addEventListener("click", (e) => {
+  const li = e.target.closest(".inv-cline"); if (!li) return;
+  const l = cart.lines.find((x) => x.variantId === li.dataset.id); if (!l) return;
+  const q = e.target.closest("[data-q]");
+  if (q) l.qty = Math.max(1, Math.min(999, l.qty + Number(q.dataset.q)));
+  else if (e.target.closest("[data-del]")) cart.lines.splice(cart.lines.indexOf(l), 1);
+  else return;
+  saveCart(); renderCart();
+});
+$("#cartLines").addEventListener("change", (e) => {
+  if (e.target.dataset.f !== "price") return;
+  const l = cart.lines.find((x) => x.variantId === e.target.closest(".inv-cline").dataset.id);
+  if (l) { l.price = Math.round(num(e.target.value) * 100) / 100; saveCart(); renderCart(); }
+});
+$("#cart").addEventListener("input", (e) => { if (!e.target.closest("#cartLines")) { saveCart(); if (e.target.matches("#cDiscount, input[name=kind]")) renderCart(); } });
+$("#cart").addEventListener("change", (e) => { if (e.target.name === "kind") { saveCart(); renderCart(); if (e.target.value === "web") $("#cShopify").focus(); } });
+// Enter en los campos del pedido no debe mandar nada; el lector puede seguir escaneando al campo principal.
+$("#cart").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); e.target.blur(); focusScan(); } });
+$("#cartClear").addEventListener("click", () => {
+  if (cart.lines.length && !confirm("¿Vaciar el pedido en curso?")) return;
+  cart = { key: newKey(), kind: cart.kind, lines: [] }; fillCartFields(); saveCart(); renderCart(); result.innerHTML = ""; focusScan();
+});
+
+$("#cartClose").addEventListener("click", async () => {
+  const err = $("#cartError"), btn = $("#cartClose");
+  err.textContent = ""; saveCart();
+  const web = cart.kind === "web";
+  if (web && !cart.shopifyOrder.trim()) { err.textContent = ERRORS["shopify-order"]; $("#cShopify").focus(); return; }
+  const short = !web && cart.lines.filter((l) => l.available !== null && l.available !== undefined && l.qty > l.available);
+  if (short?.length && !confirm(`Shopify tiene menos piezas de:\n${short.map((l) => `· ${l.product} ${l.variant} (hay ${l.available})`).join("\n")}\n¿Cerrar la venta de todas formas?`)) return;
+  btn.disabled = true; btn.textContent = "Guardando…";
+  try {
+    const { order } = await api("orders-create", { method: "POST", body: {
+      key: cart.key, kind: cart.kind, shopifyOrder: cart.shopifyOrder, customer: cart.customer, phone: cart.phone,
+      payment: cart.payment, discount: cart.discount, note: cart.note,
+      lines: cart.lines.map(({ variantId, inventoryItemId, product, variant, barcode, price, qty }) => ({ variantId, inventoryItemId, product, variant, barcode, price, qty })),
+    } });
+    beep(true);
+    cart = { key: newKey(), kind: cart.kind, lines: [] }; fillCartFields(); saveCart(); renderCart();
+    ordersCache = null;
+    result.innerHTML = `<div class="inv-card inv-odone">
+      <div class="inv-done__check" aria-hidden="true">✓</div>
+      <div><p class="inv-res__title">Pedido ${esc(order.id)} guardado · ${mxn(order.total)}</p>
+      <p class="inv-muted">${esc(STOCK[order.stock] || "")}${order.stockErrors?.length ? ` · ${esc(order.stockErrors[0])}` : ""}</p></div>
+      <div class="inv-unknown__actions"><button class="inv-btn inv-btn--primary" type="button" id="printLast">Imprimir comprobante</button>
+      <button class="inv-btn inv-btn--ghost" type="button" id="seeLast">Ver en Pedidos</button></div></div>`;
+    $("#printLast").addEventListener("click", () => printOrder(order));
+    $("#seeLast").addEventListener("click", () => { showTab("orders"); openOrder(order); });
+    toast(`Pedido ${order.id} guardado`, "ok");
+  } catch (e) { beep(false); err.textContent = errText(e); }
+  finally { btn.disabled = false; renderCart(); focusScan(); }
+});
+
+// ---------------- Comprobante (pantalla e impresión) ----------------
+const fullDate = (iso) => new Date(iso).toLocaleString("es-MX", { dateStyle: "long", timeStyle: "short" });
+function receiptHtml(o) {
+  const pieces = o.lines.reduce((s, l) => s + l.qty, 0);
+  return `<div class="inv-receipt">
+    <div class="inv-receipt__head"><img src="img/logo.png" alt="" width="120" height="48"><div>
+      <b>CR Supplements</b><small>Av. Simón Bolívar 1985, Mitras Centro, Monterrey, N.L.</small></div></div>
+    <div class="inv-receipt__meta">
+      <p><b>Pedido ${esc(o.id)}</b>${o.status === "cancelled" ? ` <span class="inv-badge inv-badge--bad">Cancelado</span>` : ""}</p>
+      <p>${esc(fullDate(o.at))}</p>
+      <p>${o.kind === "web" ? `Comprobante de pedido web <b>${esc(o.shopifyOrder)}</b>` : "Venta en tienda"}</p>
+      ${o.customer ? `<p>Cliente: ${esc(o.customer)}${o.phone ? ` · ${esc(o.phone)}` : ""}</p>` : o.phone ? `<p>Tel: ${esc(o.phone)}</p>` : ""}
+    </div>
+    <table class="inv-receipt__lines"><thead><tr><th>Cant.</th><th>Producto</th><th>P. unit.</th><th>Importe</th></tr></thead><tbody>
+      ${o.lines.map((l) => `<tr><td>${l.qty}</td><td>${esc(l.product)}${l.variant ? `<br><small>${esc(l.variant)}</small>` : ""}${l.barcode ? `<br><small>${esc(l.barcode)}</small>` : ""}</td>
+        <td>${mxn(l.price)}</td><td>${mxn(l.price * l.qty)}</td></tr>`).join("")}
+    </tbody></table>
+    <dl class="inv-totals inv-receipt__totals">
+      <div><dt>${pieces} pieza${pieces === 1 ? "" : "s"} · Subtotal</dt><dd>${mxn(o.subtotal)}</dd></div>
+      ${o.discount ? `<div><dt>Descuento</dt><dd>−${mxn(o.discount)}</dd></div>` : ""}
+      <div class="inv-totals__grand"><dt>Total</dt><dd>${mxn(o.total)}</dd></div>
+      ${o.payment ? `<div><dt>Forma de pago</dt><dd>${esc(PAY[o.payment] || o.payment)}</dd></div>` : ""}
+    </dl>
+    ${o.note ? `<p class="inv-receipt__note">${esc(o.note)}</p>` : ""}
+    <p class="inv-receipt__foot">Comprobante interno, no es factura. ¡Gracias por tu compra!</p>
+  </div>`;
+}
+function printOrder(o) {
+  $("#printArea").innerHTML = receiptHtml(o);
+  const img = $("#printArea img");
+  const go = () => { document.body.classList.add("is-printing"); window.print(); };
+  if (img && !img.complete) { img.addEventListener("load", go, { once: true }); img.addEventListener("error", go, { once: true }); } else go();
+}
+window.addEventListener("afterprint", () => { document.body.classList.remove("is-printing"); $("#printArea").innerHTML = ""; });
+
+// ---------------- Pestaña Pedidos ----------------
+let ordersCache = null; // { from, to, orders }
+let period = "month";
+
+function periodRange() {
+  const now = new Date(), start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const endOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+  switch (period) {
+    case "today": return [start, endOfDay(now)];
+    case "7d": return [new Date(start.getTime() - 6 * 864e5), endOfDay(now)];
+    case "last": return [new Date(now.getFullYear(), now.getMonth() - 1, 1), endOfDay(new Date(now.getFullYear(), now.getMonth(), 0))];
+    case "custom": {
+      const f = $("#oFrom").value, t = $("#oTo").value;
+      const a = f ? new Date(`${f}T00:00:00`) : new Date(now.getFullYear(), now.getMonth(), 1);
+      const b = t ? endOfDay(new Date(`${t}T00:00:00`)) : endOfDay(now);
+      return a <= b ? [a, b] : [new Date(b.getFullYear(), b.getMonth(), b.getDate()), endOfDay(a)];
+    }
+    default: return [new Date(now.getFullYear(), now.getMonth(), 1), endOfDay(now)];
+  }
+}
+
+async function loadOrders(force = false) {
+  const [a, b] = periodRange();
+  const from = monthOf(a), to = monthOf(b);
+  if (force || !ordersCache || ordersCache.from !== from || ordersCache.to !== to) {
+    $("#oList").innerHTML = `<p class="inv-muted"><span class="inv-spin"></span> Cargando pedidos…</p>`;
+    try {
+      const r = await api("orders-list", { params: { from, to } });
+      ordersCache = { from, to, orders: r.orders };
+    } catch (e) { $("#oList").innerHTML = errorCard(errText(e)); $("#oSummary").innerHTML = ""; return; }
+  }
+  renderOrders();
+}
+
+const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function filteredOrders() {
+  const [a, b] = periodRange();
+  const q = norm($("#oSearch").value.trim()).replace(/^#/, "");
+  const kind = $("#oKind").value, status = $("#oStatus").value;
+  const min = $("#oMin").value.trim() ? num($("#oMin").value) : null, max = $("#oMax").value.trim() ? num($("#oMax").value) : null;
+  let list = (ordersCache?.orders || []).filter((o) => {
+    const t = new Date(o.at);
+    if (t < a || t > b) return false;
+    if (kind && o.kind !== kind) return false;
+    if (status && o.status !== status) return false;
+    if (min !== null && o.total < min) return false;
+    if (max !== null && o.total > max) return false;
+    if (q) {
+      const hay = norm([o.id, o.shopifyOrder, o.customer, o.phone, o.note, ...o.lines.flatMap((l) => [l.product, l.variant, l.barcode])].join(" ")).replace(/#/g, "");
+      if (!q.split(/\s+/).every((w) => hay.includes(w))) return false;
+    }
+    return true;
+  });
+  const sort = $("#oSort").value;
+  list.sort((x, y) => sort === "old" ? x.at.localeCompare(y.at) : sort === "high" ? y.total - x.total : sort === "low" ? x.total - y.total : y.at.localeCompare(x.at));
+  return list;
+}
+
+function renderOrders() {
+  const list = filteredOrders();
+  const active = list.filter((o) => o.status !== "cancelled");
+  const sum = (arr) => arr.reduce((s, o) => s + o.total, 0);
+  const local = active.filter((o) => o.kind === "local"), web = active.filter((o) => o.kind === "web");
+  $("#oSummary").innerHTML = `
+    <div class="inv-stat"><small>Pedidos</small><b>${active.length}</b></div>
+    <div class="inv-stat"><small>Total</small><b>${mxn(sum(active))}</b></div>
+    <div class="inv-stat"><small>Fuera de la página</small><b>${mxn(sum(local))}</b><small>${local.length} pedido${local.length === 1 ? "" : "s"}</small></div>
+    <div class="inv-stat"><small>Comprobantes web</small><b>${mxn(sum(web))}</b><small>${web.length} pedido${web.length === 1 ? "" : "s"}</small></div>`;
+  if (!list.length) { $("#oList").innerHTML = `<p class="empty">No hay pedidos con estos filtros.</p>`; return; }
+  // Agrupados por día (si se ordena por total, se agrupa igual y cada día conserva ese orden).
+  const groups = new Map();
+  for (const o of list) { const k = dayKey(o.at); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(o); }
+  $("#oList").innerHTML = [...groups].map(([k, arr]) => {
+    const d = new Date(`${k}T12:00:00`);
+    const act = arr.filter((o) => o.status !== "cancelled");
+    return `<section class="inv-oday"><header class="inv-oday__head"><h3>${esc(d.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}</h3>
+      <span>${act.length} pedido${act.length === 1 ? "" : "s"} · <b>${mxn(sum(act))}</b></span></header>
+      <ul class="inv-list">${arr.map((o) => {
+        const pieces = o.lines.reduce((s, l) => s + l.qty, 0);
+        const warn = ["pending", "partial", "failed", "return-failed"].includes(o.stock);
+        return `<li><button type="button" class="inv-orow ${o.status === "cancelled" ? "is-cancelled" : ""}" data-oid="${esc(o.id)}" data-m="${esc(o.month)}">
+          <span class="inv-orow__id"><b>${esc(o.id)}</b><small>${new Date(o.at).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}</small></span>
+          <span class="inv-orow__who">${o.kind === "web" ? `<span class="inv-badge inv-badge--web">Web ${esc(o.shopifyOrder)}</span>` : `<span class="inv-badge">Tienda</span>`}
+            ${o.status === "cancelled" ? `<span class="inv-badge inv-badge--bad">Cancelado</span>` : ""}${warn ? `<span class="inv-badge inv-badge--warn">Revisar inventario</span>` : ""}
+            <small>${esc(o.customer || "Sin nombre")} · ${pieces} pieza${pieces === 1 ? "" : "s"}${o.payment ? ` · ${esc(PAY[o.payment] || o.payment)}` : ""}</small></span>
+          <b class="inv-orow__total">${mxn(o.total)}</b></button></li>`;
+      }).join("")}</ul></section>`;
+  }).join("");
+}
+$("#oList").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-oid]"); if (!b) return;
+  const o = ordersCache?.orders.find((x) => x.id === b.dataset.oid && x.month === b.dataset.m);
+  if (o) openOrder(o);
+});
+$("#oPeriod").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-p]"); if (!b) return;
+  period = b.dataset.p;
+  $$("#oPeriod [data-p]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  $("#oCustom").hidden = period !== "custom";
+  if (period === "custom" && !$("#oFrom").value) { const n = new Date(); $("#oFrom").value = dayKey(new Date(n.getFullYear(), n.getMonth(), 1)); $("#oTo").value = dayKey(n); }
+  loadOrders();
+});
+["#oFrom", "#oTo"].forEach((s) => $(s).addEventListener("change", () => loadOrders()));
+let oT;
+["#oSearch", "#oMin", "#oMax"].forEach((s) => $(s).addEventListener("input", () => { clearTimeout(oT); oT = setTimeout(renderOrders, 150); }));
+["#oKind", "#oStatus", "#oSort"].forEach((s) => $(s).addEventListener("change", renderOrders));
+
+// Detalle de un pedido: comprobante, imprimir, cancelar, reintentar inventario.
+const dialog = $("#orderDialog");
+function openOrder(o) {
+  const canRetry = o.kind === "local" && o.status === "ok" && ["pending", "failed"].includes(o.stock);
+  $("#orderDetail").innerHTML = `<button class="inv-dialog__x" type="button" data-close aria-label="Cerrar">×</button>
+    ${receiptHtml(o)}
+    <p class="inv-odetail__stock ${["pending", "partial", "failed", "return-failed"].includes(o.stock) ? "inv-error" : "inv-muted"}">${esc(STOCK[o.stock] || "")}
+      ${o.stockErrors?.length ? `<br><small>${esc(o.stockErrors.join(" · "))}</small>` : ""}
+      ${o.status === "cancelled" ? `<br><small>Cancelado ${esc(fullDate(o.cancelledAt))}${o.cancelReason ? `: ${esc(o.cancelReason)}` : ""}</small>` : ""}</p>
+    <div class="inv-unknown__actions">
+      <button class="inv-btn inv-btn--primary" type="button" data-act="print">Imprimir</button>
+      ${canRetry ? `<button class="inv-btn inv-btn--ghost" type="button" data-act="retry">Reintentar descontar inventario</button>` : ""}
+      ${o.status === "ok" ? `<button class="inv-btn inv-btn--ghost inv-btn--danger" type="button" data-act="cancel">Cancelar pedido</button>` : ""}
+    </div>`;
+  dialog.dataset.oid = o.id; dialog.dataset.m = o.month;
+  if (!dialog.open) dialog.showModal();
+}
+dialog.addEventListener("click", async (e) => {
+  if (e.target === dialog || e.target.closest("[data-close]")) { dialog.close(); return; }
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const o = ordersCache?.orders.find((x) => x.id === dialog.dataset.oid && x.month === dialog.dataset.m);
+  if (!o) return;
+  if (b.dataset.act === "print") { dialog.close(); printOrder(o); return; }
+  let action = "orders-retry", reason = "";
+  if (b.dataset.act === "cancel") {
+    const msg = o.kind === "local" && ["applied", "partial"].includes(o.stock)
+      ? `¿Cancelar ${o.id}? Las piezas regresan al inventario de Shopify.` : `¿Cancelar ${o.id}? Queda en el historial como cancelado.`;
+    reason = prompt(`${msg}\n\nMotivo (opcional):`, "");
+    if (reason === null) return;
+    action = "orders-cancel";
+  }
+  b.disabled = true;
+  try {
+    const { order } = await api(action, { method: "POST", body: { id: o.id, month: o.month, reason } });
+    Object.assign(o, order);
+    openOrder(o); renderOrders();
+    toast(action === "orders-cancel" ? `${o.id} cancelado` : STOCK[order.stock] || "Listo", ["applied", "returned", "none"].includes(order.stock) ? "ok" : "bad");
+  } catch (err) { b.disabled = false; toast(errText(err), "bad"); }
+});
+
+fillCartFields();
 
 async function start() {
   $("#login").hidden = true; $("#app").hidden = false;

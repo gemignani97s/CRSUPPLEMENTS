@@ -9,14 +9,17 @@ import { sortSizes, normSize } from "../services/categories.js";
 import { addItem, getCurrentCart, goToCheckout } from "../services/cart.js";
 import { isSignedIn, signIn } from "../services/customerAuth.js";
 import { welcomeOn, welcomePercent, welcomeDoneHere } from "../services/welcome.js";
-import { getFlashSale } from "../ui/flashSale.js";
+import * as Flash from "../ui/flashSale.js";
 import { openCart } from "../ui/cartDrawer.js";
-import { tx } from "./texts.js";
+import { tx, remember } from "./texts.js";
 import { norm, words, find, live, left, byHandle, kindOf, sizesFor, isSizeOpt, fitsSize, WEAR, UPPER, LOWER } from "./catalog.js";
 
 const C = CONFIG.chat || {};
 const FREE = Number(C.freeShippingFrom) || 0;
 const m0 = (n) => new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: Number.isInteger(n) ? 0 : 2 }).format(n);
+// Venta relámpago: descuento automático (fracción, p. ej. 0.15) que no se junta con otras promociones. 0 = no lo tiene.
+const off = (h) => Flash.flashOff?.(h) || 0;
+const cost = (v, h) => Math.round(+v.price.amount * (1 - off(h)) * 100) / 100;
 const total = () => Number(getCurrentCart()?.cost.subtotalAmount.amount || 0);
 const cartHandles = () => (getCurrentCart()?.lines.nodes || []).map((l) => l.merchandise.product.handle);
 // "4118 - Warrior Tees" → "Warrior Tees"; "Iso 100 - Dymatize" → "Iso 100"
@@ -27,6 +30,8 @@ const short = (p) => {
   s = (s || p.title).replace(/\s+/g, " ").trim();
   return s.length > 34 ? s.slice(0, 32).replace(/\s+\S*$/, "") + "…" : s;
 };
+// Si dos productos se llaman igual (p. ej. "Creatina Monohidratada" de dos marcas), se agrega la marca.
+const two2 = (a, b) => { const x = short(a), y = short(b); return x === y ? { a: `${x} ${brandOf(a) || ""}`.trim(), b: `${y} ${brandOf(b) || ""}`.trim() } : { a: x, b: y }; };
 const val = (s) => { const x = String(s).match(/^([A-Za-z0-9]{1,4})\s*\/\s*\D/); return x ? x[1].toUpperCase() : s; }; // "M / Mediana" → "M"
 
 const MENU = () => [o("supp", ["new", { d: "supp" }]), o("wear", ["new", { d: "wear" }]), o("offers", ["offers"]), o("doubt", ["faqs"])];
@@ -43,12 +48,14 @@ const COMP = { // con qué se complementa cada cosa (sin juntar dos estimulantes
 export function createBrain({ S, say }) {
   const X = () => (S.x ||= { me: {}, q: null, seen: [], rounds: 0 });
   const filt = (q) => (q.size && q.d !== "supp" && !q.kinds?.includes("acc") && !q.only ? tx("fSize", { s: q.size }) : "") + (q.max ? tx("fMax", { m: m0(q.max) }) : "");
+  remember(S);
+  const Q = (k, v) => ({ t: tx(k, v), r: [k, v] }); // r: para repetir la pregunta con otras palabras
   // Pregunta de venta: se recuerda para volver a ella después de una duda.
-  const ask = (msg) => { const y = X().ack; if (y) { X().ack = ""; msg = { ...msg, t: `${y} ${msg.t}` }; } X().back = { t: msg.t, o: msg.o, h: (msg.p || []).map((c) => c.h) }; return say(msg); };
+  const ask = (msg) => { const y = X().ack, { r, ...m } = msg; X().back = { t: m.t, r, o: m.o, h: (m.p || []).map((c) => c.h) }; if (y) { X().ack = ""; m.t = `${y} ${m.t}`; } return say(m); };
 
   const card = ({ p, vs }) => {
     const cheap = [...vs].sort((a, b) => a.price.amount - b.price.amount)[0];
-    const pr = Number(cheap.price.amount), was = Number(cheap.compareAtPrice?.amount || 0);
+    const pr = cost(cheap, p.handle), was = Number(cheap.compareAtPrice?.amount || 0) || (off(p.handle) ? +cheap.price.amount : 0);
     const real = vs.every((v) => v.quantityAvailable > 0) ? vs.reduce((n, v) => n + left(v), 0) : 99;
     return { h: p.handle, t: p.title, i: (vs.length === 1 && cheap.image?.url) || p.featuredImage.url, m: m0(pr), w: was > pr ? m0(was) : "", n: real <= 2 ? real : 0 };
   };
@@ -61,26 +68,26 @@ export function createBrain({ S, say }) {
     if (!q.d && kinds) q.d = kinds.some((k) => WEAR.includes(k)) ? "wear" : "supp";
     if (q.d === "wear") {
       if (kinds?.length === 1 && kinds[0] === "leg") q.g = "Mujeres";
-      if (!q.g && !(kinds && kinds.every((k) => k === "acc"))) return ask({ t: tx("gender"), o: [o("men", ["set", { g: "Hombres" }]), o("women", ["set", { g: "Mujeres" }])] });
+      if (!q.g && !(kinds && kinds.every((k) => k === "acc"))) return ask({ ...Q("gender"), o: [o("men", ["set", { g: "Hombres" }]), o("women", ["set", { g: "Mujeres" }])] });
       const W = q.g === "Mujeres";
-      if (!kinds && !q.sale) return ask({ t: tx("part"), o: [o("partUp", ["set", { kinds: UPPER }]), o("down", ["set", { kinds: LOWER }]), o("acc", ["set", { kinds: ["acc"] }])] });
+      if (!kinds && !q.sale) return ask({ ...Q("part"), o: [o("partUp", ["set", { kinds: UPPER }]), o("down", ["set", { kinds: LOWER }]), o("acc", ["set", { kinds: ["acc"] }])] });
       if (kinds === UPPER || kinds?.length === UPPER.length) return ask(W
-        ? { t: tx("upW"), o: [o("tops", ["set", { kinds: ["top", "tank"] }]), o("tee", ["set", { kinds: ["tee"] }]), o("hood", ["set", { kinds: ["hood"] }])] }
-        : { t: tx("upM"), o: [o("tee", ["set", { kinds: ["tee"] }]), o("comp", ["set", { kinds: ["comp"] }]), o("tank", ["set", { kinds: ["tank"] }]), o("hood", ["set", { kinds: ["hood"] }])] });
+        ? { ...Q("upW"), o: [o("tops", ["set", { kinds: ["top", "tank"] }]), o("tee", ["set", { kinds: ["tee"] }]), o("hood", ["set", { kinds: ["hood"] }])] }
+        : { ...Q("upM"), o: [o("tee", ["set", { kinds: ["tee"] }]), o("comp", ["set", { kinds: ["comp"] }]), o("tank", ["set", { kinds: ["tank"] }]), o("hood", ["set", { kinds: ["hood"] }])] });
       if (kinds?.length === LOWER.length) return ask(W
-        ? { t: tx("dnW"), o: [o("leg", ["set", { kinds: ["leg"] }]), o("sho", ["set", { kinds: ["short"] }]), o("jog", ["set", { kinds: ["jog"] }])] }
-        : { t: tx("dnM"), o: [o("jog", ["set", { kinds: ["jog"] }]), o("sho", ["set", { kinds: ["short"] }])] });
+        ? { ...Q("dnW"), o: [o("leg", ["set", { kinds: ["leg"] }]), o("sho", ["set", { kinds: ["short"] }]), o("jog", ["set", { kinds: ["jog"] }])] }
+        : { ...Q("dnM"), o: [o("jog", ["set", { kinds: ["jog"] }]), o("sho", ["set", { kinds: ["short"] }])] });
       if (q.size === undefined && !kinds?.includes("acc")) {
         const list = sortSizes([...await sizesFor(q)]);
-        if (list.length > 1) return ask({ t: tx("size"), o: [...list.slice(0, 8).map((s) => ({ l: s, a: ["set", { size: s }] })), o("sizeAny", ["set", { size: null }])] });
+        if (list.length > 1) return ask({ ...Q("size"), o: [...list.slice(0, 8).map((s) => ({ l: s, a: ["set", { size: s }] })), o("sizeAny", ["set", { size: null }])] });
       }
     } else if (q.d === "supp") {
-      if (!kinds && !q.sale) return ask({ t: tx("goal"), o: [["gMuscle", ["protein"]], ["gStrength", ["creatine"]], ["gEnergy", ["energy"]], ["gBurn", ["burn"]], ["gRecover", ["amino"]], ["gHealth", ["health"]], ["gSnack", ["eats"]]].map(([k, v]) => o(k, ["set", { kinds: v }])) });
+      if (!kinds && !q.sale) return ask({ ...Q("goal"), o: [["gMuscle", ["protein"]], ["gStrength", ["creatine"]], ["gEnergy", ["energy"]], ["gBurn", ["burn"]], ["gRecover", ["amino"]], ["gHealth", ["health"]], ["gSnack", ["eats"]]].map(([k, v]) => o(k, ["set", { kinds: v }])) });
       const k = kinds?.[0];
-      if (k === "energy") return ask({ t: tx("energy"), o: [o("enPre", ["set", { kinds: ["pre"] }]), o("enCan", ["set", { kinds: ["drink"] }])] });
-      if (k === "health") return ask({ t: tx("health"), o: [o("hVit", ["set", { kinds: ["vit"] }]), o("hOme", ["set", { kinds: ["omega"] }])] });
-      if (k === "eats") return ask({ t: tx("snack"), o: [o("snEat", ["set", { kinds: ["snack"] }]), o("snDrink", ["set", { kinds: ["drink"] }])] });
-      if (k === "protein" && q.iso === undefined && !q.sale && !q.max) return ask({ t: tx("iso"), o: [o("isoY", ["set", { iso: true }]), o("isoN", ["set", { iso: false }])] });
+      if (k === "energy") return ask({ ...Q("energy"), o: [o("enPre", ["set", { kinds: ["pre"] }]), o("enCan", ["set", { kinds: ["drink"] }])] });
+      if (k === "health") return ask({ ...Q("health"), o: [o("hVit", ["set", { kinds: ["vit"] }]), o("hOme", ["set", { kinds: ["omega"] }])] });
+      if (k === "eats") return ask({ ...Q("snack"), o: [o("snEat", ["set", { kinds: ["snack"] }]), o("snDrink", ["set", { kinds: ["drink"] }])] });
+      if (k === "protein" && q.iso === undefined && !q.sale && !q.max) return ask({ ...Q("iso"), o: [o("isoY", ["set", { iso: true }]), o("isoN", ["set", { iso: false }])] });
     } else if (!q.sale) return ask({ t: tx("again"), o: MENU() });
     return offer();
   }
@@ -91,8 +98,22 @@ export function createBrain({ S, say }) {
     let got = [];
     for (let i = 0; i < list.length && i < 36 && got.length < 2; i += 12) got = got.concat(await live(list.slice(i, i + 12), q));
     if (got.length < 3 || q.ws?.length) return got.slice(0, 2);
-    const pr = (x) => Math.min(...x.vs.map((v) => +v.price.amount)), a = got[0];
+    const pr = (x) => Math.min(...x.vs.map((v) => cost(v, x.p.handle))), a = got[0];
     return [a, got.slice(1, 7).find((b) => Math.abs(pr(b) / pr(a) - 1) > 0.12) || got[1]];
+  }
+
+  // Un comentario útil sobre las dos opciones, siempre con datos reales (precio, rebaja, existencias).
+  async function remark(two) {
+    const [a, b] = two, s = two2(a.p, b.p), name = (c) => (c === a ? s.a : s.b);
+    if (two.every((c) => off(c.p.handle))) return tx("flashTag");
+    const low = (c) => Math.min(...c.vs.map((v) => cost(v, c.p.handle))), d = low(a) - low(b), say = [];
+    if (Math.abs(d) >= 80 && kindOf(a.p) === kindOf(b.p)) say.push(["save", { b: name(d > 0 ? b : a), m: m0(Math.abs(d)) }]);
+    for (const c of two) {
+      const k = card(c);
+      if (k.w && c.vs.length === 1) say.push(["offTag", { b: name(c), w: k.w, m: k.m }]);
+      if (k.n === 1) say.push(["lastTag", { b: name(c) }]);
+    }
+    return say.length && Math.random() < 0.8 ? tx(...say[Math.floor(Math.random() * say.length)]) : "";
   }
 
   async function offer(text) {
@@ -103,16 +124,15 @@ export function createBrain({ S, say }) {
       const loose = q.size || q.max || q.iso != null;
       return ask({ t: had ? tx("noMore") : tx(loose ? "none" : "noneAll", { f: filt(q) }), o: [...(loose ? [o("noFilter", ["loose"])] : []), o("supp", ["new", { d: "supp" }]), o("wear", ["new", { d: "wear" }])] });
     }
+    const was = [...x.seen];
     x.seen.push(...two.map((c) => c.p.handle));
     if (two.length === 1) {
       const a = two[0].p;
-      return ask({ t: tx("one", { a: short(a), f: filt(q) }), p: two.map(card), o: [o("addIt", ["pick", a.handle]), o("similar", ["like", a.handle])] });
+      return ask({ ...Q("one", { a: short(a), f: filt(q) }), p: two.map(card), o: [o("addIt", ["pick", a.handle]), o("similar", ["like", a.handle])] });
     }
     const [a, b] = two.map((c) => c.p);
-    // Si son del mismo tipo y una sale bastante más barata, se le dice.
-    const low = (c) => Math.min(...c.vs.map((v) => +v.price.amount)), d = low(two[0]) - low(two[1]);
-    const save = Math.abs(d) >= 80 && kindOf(a) === kindOf(b) ? tx("save", { b: short(d > 0 ? b : a), m: m0(Math.abs(d)) }) : "";
-    return ask({ t: tx(text || "pair", { a: short(a), b: short(b), f: filt(q) }) + save, p: two.map(card), o: [o("both", ["both", a.handle, b.handle]), o("more", ["more"]), o("other", ["menu"])] });
+    const f = x.ack && q.size ? filt({ ...q, size: null }) : filt(q); // si acaba de decir su talla, no se repite
+    return ask({ t: tx(text || (was.length ? "pairMore" : "pair"), { ...two2(a, b), f }) + await remark(two), p: two.map(card), o: [o("both", ["both", a.handle, b.handle]), o("more", ["more"]), o("other", ["menu"])] });
   }
 
   // ---------- Elegir sabor / talla ----------
@@ -148,9 +168,9 @@ export function createBrain({ S, say }) {
       if (vals.length < 2) { if (vals[0]) P.sel[op.name] = vals[0]; continue; }
       const opts = vals.slice(0, 14).map((v) => ({ l: val(v), a: ["opt", op.name, v] }));
       const many = first && (P.queue.length || P.batch.length);
-      const T = vals.length === 2 ? tx(first ? "opt2" : "optNext2", { a: val(vals[0]), b: val(vals[1]) }) : tx(first ? "optN" : "optNext", { o: op.name.toLowerCase() });
+      const [T, Tk, Tv] = ((k, v) => [tx(k, v), k, v])(...(vals.length === 2 ? [first ? "opt2" : "optNext2", { a: val(vals[0]), b: val(vals[1]) }] : [first ? "optN" : "optNext", { o: op.name.toLowerCase() }]));
       // Con varios productos a la vez se dice de cuál se está preguntando.
-      return ask({ t: many ? tx("forP", { p: short(it.p), q: T }) : first ? `${tx("nice")} ${T}` : T, o: opts });
+      return ask({ t: many ? tx("forP", { p: short(it.p), q: T.replace(/^\p{L}/u, (c) => c.toLowerCase()) }) : first ? `${tx("nice")} ${T}` : T, r: many ? null : [Tk, Tv], o: opts });
     }
     return quantity(it, fits()[0]);
   }
@@ -161,22 +181,22 @@ export function createBrain({ S, say }) {
     const P = X().pend, { p } = it, batch = [...P.batch, [v.id, 1, p.handle]];
     if (P.queue.length) return pick(P.queue[0], P.queue.slice(1), batch);
     if (P.batch.length) return add(batch, p.handle);
-    const pr = +v.price.amount, n = left(v), k = kindOf(p);
+    const pr = cost(v, p.handle), n = left(v), k = kindOf(p);
     const one = ["add", [[v.id, 1, p.handle]], p.handle];
     if (n >= 2 && k !== "special" || n >= 3) {
       const q = pr <= 120 && n >= 6 ? 6 : pr <= 120 && n >= 4 ? 4 : 2;
       const ship = FREE && total() + pr < FREE && total() + pr * q >= FREE;
-      return ask({ t: tx(ship ? "qtyShip" : "qty", { n: q, m: m0(pr * q) }), o: [o("q1", one), o("qn", ["add", [[v.id, q]], p.handle], { n: q })] });
+      return ask({ ...Q(ship ? "qtyShip" : "qty", { n: q, m: m0(pr * q) }), o: [o("q1", one), o("qn", ["add", [[v.id, q]], p.handle], { n: q })] });
     }
     // Queda una: otro sabor / color de lo mismo (misma talla y presentación)
     const same = (a, b) => a.selectedOptions.every((s) => /sabor|color|flavor/i.test(s.name) || b.selectedOptions.some((y) => y.name === s.name && y.value === s.value));
     const sib = it.vs.find((y) => y.id !== v.id && same(y, v) && vname(y) !== vname(v));
     if (sib) {
       const a = vname(v), b = vname(sib);
-      return ask({ t: tx("flav", { a, b }), o: [o("flavY", ["add", [[v.id, 1], [sib.id, 1]], p.handle], { b }), o("flavN", one, { a })] });
+      return ask({ ...Q("flav", { a, b }), o: [o("flavY", ["add", [[v.id, 1], [sib.id, 1]], p.handle], { b }), o("flavN", one, { a })] });
     }
     const [c] = await mates(p, 1);
-    if (c) return ask({ t: tx("combo", { a: short(p), b: short(c.p), m: card(c).m }), p: [card(c)].map((y) => ({ ...y, a: ["both+", one[1], c.p.handle] })), o: [o("comboY", ["both+", one[1], c.p.handle], { b: short(c.p) }), o("comboN", one)] });
+    if (c) return ask({ ...Q("combo", { a: short(p), b: short(c.p), m: card(c).m }), p: [card(c)].map((y) => ({ ...y, a: ["both+", one[1], c.p.handle] })), o: [o("comboY", ["both+", one[1], c.p.handle], { b: short(c.p) }), o("comboN", one)] });
     return add(one[1], p.handle);
   }
 
@@ -204,7 +224,7 @@ export function createBrain({ S, say }) {
       const q = { kinds: [y], g: WEAR.includes(y) ? g : undefined, size: WEAR.includes(y) && y !== "acc" ? x.me.size : null };
       if (WEAR.includes(y) && y !== "acc" && !q.size && !g) continue;
       const l = await live((await find(q)).filter((z) => !skip.includes(z.handle)).slice(0, 8), q);
-      const pr = (z) => Math.min(...z.vs.map((v) => +v.price.amount));
+      const pr = (z) => Math.min(...z.vs.map((v) => cost(v, z.p.handle)));
       // Si falta poco para el envío gratis, primero lo que lo completa sin pasarse de más.
       const fit = gap > 0 ? l.filter((z) => pr(z) >= gap && pr(z) <= gap + 500).sort((a, b) => pr(a) - pr(b))[0] : null;
       const c = fit || l[0];
@@ -220,24 +240,28 @@ export function createBrain({ S, say }) {
     if (two.length < 2) return close();
     const gap = FREE - total(), [a, b] = two.map((c) => c.p);
     x.no = [...(x.no || []), a.handle, b.handle];
-    return ask({ t: tx(!FREE ? "up" : gap > 0 ? "upShip" : "upFree", { g: m0(gap), a: short(a), b: short(b) }), p: two.map(card), o: [o("both", ["both", a.handle, b.handle]), o("upNo", ["close"])] });
+    return ask({ t: tx(!FREE ? "up" : gap > 0 ? "upShip" : "upFree", { g: m0(gap), ...two2(a, b) }), p: two.map(card), o: [o("both", ["both", a.handle, b.handle]), o("upNo", ["close"])] });
   }
   async function close() {
-    if (!getCurrentCart()?.lines.nodes.length) return ask({ t: tx("emptyCart"), o: MENU().slice(0, 3) });
+    if (!getCurrentCart()?.lines.nodes.length) return ask({ ...Q("emptyCart"), o: MENU().slice(0, 3) });
     const gap = FREE - total(), n = welcomePercent();
-    const w = welcomeOn() && !isSignedIn() && !welcomeDoneHere();
-    return ask({ t: tx(FREE && gap > 0 ? "closeGap" : "close", { m: m0(total()), g: m0(gap) }) + (w ? tx("first", { n }) : ""),
-      o: [o("pay", ["pay"]), o("view", ["cart"]), ...(w ? [o("signin", ["signin"], { n })] : []), o("keep", ["keep"])] });
+    const inFlash = cartHandles().filter(off).length;
+    // El descuento de primera compra no aplica a lo que va en venta relámpago.
+    const w = welcomeOn() && !isSignedIn() && !welcomeDoneHere() && inFlash < cartHandles().length;
+    const msg = { t: tx(FREE && gap > 0 ? "closeGap" : "close", { m: m0(total()), g: m0(gap) }) + (w && !X().tip ? tx("first", { n, x: inFlash ? tx("firstX") : "" }) : ""),
+      o: [o("pay", ["pay"]), o("view", ["cart"]), ...(w ? [o("signin", ["signin"], { n })] : []), o("keep", ["keep"])] };
+    if (w) X().tip = 1; // el aviso del descuento se dice una vez por plática; el botón se queda
+    return ask(msg);
   }
 
   async function offers() {
-    const x = X(), d = await getFlashSale();
+    const x = X(), d = await Flash.getFlashSale();
     x.seen = [];
     if (d.items.length >= 2 && !x.flash) {
       x.flash = 1; x.q = { only: d.items.map((p) => p.handle) };
       return offer("pairFlash");
     }
-    return ask({ t: tx("offWhich"), o: [o("supp", ["new", { d: "supp", sale: 1 }]), o("wear", ["new", { d: "wear", sale: 1 }])] });
+    return ask({ ...Q("offWhich"), o: [o("supp", ["new", { d: "supp", sale: 1 }]), o("wear", ["new", { d: "wear", sale: 1 }])] });
   }
 
   // ---------- Preguntas frecuentes ----------
@@ -250,7 +274,7 @@ export function createBrain({ S, say }) {
     pay: () => [tx("a_pay")],
     loc: () => { const h = L.hours?.[lang] || []; return [`${tx("a_loc", { addr: `${L.address}, ${L.area}`.replace(/\.$/, "") })} ${h.length ? tx("a_hours", { h: h.join("\n") }) : tx("a_noHours")}`, MAP, IG]; },
     orig: () => [tx("a_orig")], ret: () => [tx("a_ret"), IG], inv: () => [tx("a_inv"), IG], track: () => [tx("a_track"), ACCT],
-    disc: () => [tx("a_disc", { free: m0(FREE), per: m0(Math.round(1 / (R.pointsPerUnit || 0.1))), pts: R.redeemPoints, val: m0(R.redeemValue || 0), w: welcomeOn() ? tx("a_discW", { n: welcomePercent() }) : "" }), { l: tx("lRew"), h: "/recompensas.html" }],
+    disc: () => [tx("a_disc", { free: m0(FREE), per: m0(Math.round(1 / (R.pointsPerUnit || 0.1))), pts: R.redeemPoints, val: m0(R.redeemValue || 0), w: welcomeOn() ? tx("a_discW", { n: welcomePercent() }) : "", f: Flash.flashOff ? tx("a_discF") : "" }), { l: tx("lRew"), h: "/recompensas.html" }],
     acct: () => [tx("a_acct"), ACCT], human: () => [tx("a_human"), IG, fb ? { l: tx("lFB"), h: fb } : null], whole: () => [tx("a_whole"), IG],
     health: () => [tx("a_health"), IG], use: () => [tx("a_use")], caf: () => [tx("a_caf")], creat: () => [tx("a_creat")], prot: () => [tx("a_prot")], pre: () => [tx("a_pre")],
     sizeg: () => [tx("a_sizeg"), IG], who: () => [tx("a_who", { name: C.name }), IG], thanks: () => [tx("a_thanks")], bye: () => [tx("a_bye")],
@@ -269,7 +293,7 @@ export function createBrain({ S, say }) {
     ["loc", /donde (estan|se ubican|queda|es la tienda)|ubicaci|direccion|sucursal|tienda fisica|local\b|horario|que hora|abren|abierto|cierran|location|address|where are you|hours|open today/],
     ["orig", /original|autentic|pirata|clon|falso|replica|authentic|genuine|fake|legit/],
     ["whole", /mayoreo|revend|distribuidor|wholesale/],
-    ["disc", /descuento|cupon|codigo|puntos|recompensa|promocion|discount|coupon|promo\b|points|rewards/],
+    ["disc", /descuento|cupon|acumul|combinar? (promo|ofert)|relampago.*(aplica|junta)|(aplica|junta).*relampago|codigo|puntos|recompensa|promocion|discount|coupon|promo\b|points|rewards/],
     ["acct", /contrasena|mi cuenta|crear cuenta|iniciar sesion|registr|password|my account|sign in|log in/],
     ["sizeg", /guia de tallas|tabla de tallas|medidas|que talla (soy|me queda)|como (vienen|quedan)|size (guide|chart)|run small|measurements/],
     ["human", /humano|una persona|asesor real|alguien real|whats ?app|telefono|contacto|instagram|facebook|hablar con|queja|human|real person|contact|phone|complain/],
@@ -284,8 +308,8 @@ export function createBrain({ S, say }) {
     // Si mencionó embarazo, medicamentos, etc., ya no se le empujan suplementos en esta plática.
     if (k === "health") { X().care = 1; X().back = X().q = X().pend = null; }
     if (k === "health" || (X().care && ["creat", "prot", "pre", "use", "caf"].includes(k))) opts = [o("fHuman", ["faq", "human"]), o("wear", ["new", { d: "wear" }])];
-    else if (h2 && !X().pend) { const [p1, p2] = [await byHandle(h1), await byHandle(h2)]; q = tx("lPick", { a: short(p1), b: short(p2) }); opts = [{ l: short(p1), a: ["pick", h1] }, { l: short(p2), a: ["pick", h2] }, ...b.o.slice(0, 1)]; }
-    else if (b?.o && !b.o.some((y) => y.a[0] === "faqs")) { q = b.t; opts = b.o; }
+    else if (h2 && !X().pend) { const [p1, p2] = [await byHandle(h1), await byHandle(h2)]; const s = two2(p1, p2); q = tx("lPick", s); opts = [{ l: s.a, a: ["pick", h1] }, { l: s.b, a: ["pick", h2] }, ...b.o.slice(0, 1)]; }
+    else if (b?.o && !b.o.some((y) => y.a[0] === "faqs")) { q = b.r ? tx(b.r[0], b.r[1] || {}) : b.t; opts = b.o; }
     else { q = tx("next"); opts = k === "creat" ? [o("gStrength", ["new", { kinds: ["creatine"] }]), o("supp", ["new", { d: "supp" }])] : MENU(); }
     if (k === "bye") { q = ""; opts = []; }
     return say({ f: 1, t: q ? `${text}\n${q}` : text, k: (ks.includes(IG) || !ig ? ks : [...ks, { l: tx("lFollow"), h: ig }]).filter(Boolean), o: opts });
@@ -293,10 +317,11 @@ export function createBrain({ S, say }) {
 
   // Reacción corta a lo que acaba de contestar, antes de la siguiente pregunta.
   const GOAL = { protein: "ackMuscle", creatine: "ackStrength", energy: "ackEnergy", burn: "ackBurn", amino: "ackRecover", health: "ackHealth", eats: "ackSnack" };
-  const ackOf = (s) => s.size ? tx("ackSize", { s: s.size }) : s.g ? tx(s.g === "Mujeres" ? "ackWomen" : "ackMen") : GOAL[s.kinds?.[0]] ? tx(GOAL[s.kinds[0]]) : "";
+  const ackOf = (s) => s.size ? tx("ackSize", { s: s.size }) : s.g ? tx(s.g === "Mujeres" ? "ackWomen" : "ackMen") : GOAL[s.kinds?.[0]] ? tx(GOAL[s.kinds[0]])
+    : s.kinds && Math.random() < 0.6 ? tx("ackWear") : ""; // a veces nada: nadie contesta siempre igual
   // ---------- Acciones de los botones ----------
   const ACT = {
-    menu: () => { const x = X(); x.q = null; x.seen = []; x.pend = null; return ask({ t: tx("keepQ"), o: MENU() }); },
+    menu: () => { const x = X(); x.q = null; x.seen = []; x.pend = null; return ask({ ...Q("keepQ"), o: MENU() }); },
     new: (q) => { const x = X(); x.pend = null; x.seen = []; x.q = { ...q }; if (q.d !== "supp") { x.q.g ||= x.me.g; if (x.q.size === undefined && x.me.size) x.q.size = x.me.size; } return next(); },
     set: (s) => { const x = X(); x.q = { ...(x.q || {}), ...s }; x.seen = []; if (s.g) x.me.g = s.g; if (s.kinds?.[0] === "acc") x.q.size = null; if (s.size) x.me.size = s.size; x.ack = ackOf(s); return next(); },
     loose: () => { const x = X(); Object.assign(x.q, { size: null, max: undefined, iso: null }); x.seen = []; return offer(); },
@@ -387,6 +412,7 @@ export function createBrain({ S, say }) {
     if (out.size) x.me.size = out.size;
     const ws = words(raw).filter((w) => !/^\d{1,5}$/.test(w) || w.length > 2 && !out.max);
     if (out.kinds || out.brand || out.d) {
+      x.ack = Math.random() < 0.7 ? tx("heard") : "";
       const wear = out.d === "wear" || out.kinds?.some((k) => WEAR.includes(k));
       const extra = Object.entries(LOOK).filter(([k]) => n.includes(k)).flatMap(([, v]) => v.split(" "));
       const q = { ...out, g: wear ? out.g || x.me.g : out.g };
@@ -401,7 +427,7 @@ export function createBrain({ S, say }) {
       return next();
     }
     if ((out.size || out.max || out.g) && x.q && ws.length < 3) return ACT.set({ ...(out.size && { size: out.size }), ...(out.max && { max: out.max }), ...(out.g && { g: out.g }), only: undefined });
-    if (out.max && !x.q) { x.q = { max: out.max }; return ask({ t: tx("maxWhich", { m: m0(out.max) }), o: [o("supp", ["new", { d: "supp", max: out.max, sale: 0 }]), o("wear", ["new", { d: "wear", max: out.max }])] }); }
+    if (out.max && !x.q) { x.q = { max: out.max }; return ask({ ...Q("maxWhich", { m: m0(out.max) }), o: [o("supp", ["new", { d: "supp", max: out.max, sale: 0 }]), o("wear", ["new", { d: "wear", max: out.max }])] }); }
     if (ws.length) {
       const q = { ws };
       if ((await find(q)).length) { x.seen = []; x.pend = null; x.q = q; return offer(); }
@@ -411,16 +437,19 @@ export function createBrain({ S, say }) {
 
   async function act([k, ...args]) { return ACT[k]?.(...args); }
 
+  // Saludo según la hora de Monterrey.
+  const me = () => { const h = +new Intl.DateTimeFormat("en-US", { timeZone: "America/Monterrey", hour: "2-digit", hourCycle: "h23" }).format(); return { name: C.name, g: tx(h >= 5 && h < 12 ? "gM" : h >= 12 && h < 19 ? "gT" : "gN") }; };
+  const meet = () => { X().ack = tx("meet", me()); };
   async function hello() {
     const h = document.body.dataset.page === "product" && new URLSearchParams(location.search).get("handle");
     const p = h && await byHandle(h).catch(() => null);
-    if (p?.availableForSale) { X().seen = [h]; return ask({ t: tx("hiProduct", { name: C.name, p: short(p) }), o: [o("addIt", ["pick", h]), o("similar", ["like", h]), o("doubt", ["faqs"])] }); }
-    return ask({ t: tx("hi", { name: C.name }), o: MENU() });
+    if (p?.availableForSale) { X().seen = [h]; return ask({ t: tx("hiProduct", { ...me(), p: short(p) }), o: [o("addIt", ["pick", h]), o("similar", ["like", h]), o("doubt", ["faqs"])] }); }
+    return ask({ t: tx("hi", me()), o: MENU() });
   }
 
   const guard = (fn) => async (v) => {
-    try { return await fn(v); }
+    try { await Flash.getFlashSale(); return await fn(v); }
     catch (e) { console.warn("chat:", e); return say({ t: tx("err"), o: [{ l: tx("retry"), a: Array.isArray(v) ? v : ["menu"] }, o("catalog", ["catalog"])] }); }
   };
-  return { act: guard(act), free: guard(free), hello: guard(hello) };
+  return { act: guard(act), free: guard(free), hello: guard(hello), meet };
 }
