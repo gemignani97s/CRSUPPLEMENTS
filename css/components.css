@@ -165,6 +165,12 @@ legend { font-weight: 600; margin-bottom: .5rem; padding: 0; }
 .line { display: grid; grid-template-columns: 72px 1fr auto; gap: .75rem; padding: .85rem 0; border-bottom: 1px solid var(--glass-edge); }
 .line img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; background: var(--color-surface); }
 .line small { display: block; color: var(--color-muted); }
+.line .line__stock { color: var(--color-primary); font-weight: var(--fw-semibold); }
+.line--gone img { opacity: .45; }
+.qty button:disabled { opacity: .35; cursor: not-allowed; }
+.cart-notice { margin: .25rem 0 .5rem; padding: .75rem .9rem; border: 1px solid var(--color-primary); border-radius: 14px; font-size: .875rem; outline: 0; }
+.cart-notice p { margin: 0; } .cart-notice p + p { margin-top: .5rem; }
+.cart-hold { margin: 0; width: 100%; font-size: .8125rem; color: var(--color-muted); }
 .qty { display: flex; align-items: center; gap: .5rem; margin-top: .25rem; }
 .qty button:not(.link) { width: 36px; height: 36px; border: 1px solid var(--glass-edge); border-radius: 50%; background: var(--ctl-bg); color: var(--color-text); cursor: pointer; font: inherit; }
 @media (pointer: coarse) { .qty button:not(.link) { width: 44px; height: 44px; } }

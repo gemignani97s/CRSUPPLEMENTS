@@ -44,6 +44,9 @@ export const CONFIG = {
 
   // Hero (portada): productos de la colección Best Seller con foto recortada sin fondo (assets/img/hero/*.webp).
   // Si un producto se agota o no existe, se omite. Para cambiarlos: pon el handle y su imagen sin fondo.
+  // heroCollection: colección manual de Shopify que manda en la portada (se edita en inventario.html > Colecciones > Portada).
+  // Si no existe o está vacía, se usa esta lista fija.
+  heroCollection: "portada",
   hero: [
     { handle: "power-t-shirt-oversized-fit-gymshark", img: "/assets/img/hero/power-t-shirt-oversized-fit-gymshark.webp" },
     { handle: "mutant-whey", img: "/assets/img/hero/mutant-whey.webp" },

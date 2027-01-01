@@ -7,13 +7,22 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const mxn = (n) => Number(n).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
+import { CONFIG } from "../config.js";
+
 const TOKEN_KEY = "crInvSession", HIST_KEY = "crInvHistory";
 
-const CATEGORIES = ["Suplementos", "Proteínas", "Creatinas", "Pre Entrenadores", "Bebidas", "Ropa Deportiva", "Hombres", "Mujeres",
-  "Accesorios", "Oversized Tees", "Compression Tees", "Tanks & Cut-Offs", "Joggers", "Hoodie", "Jerseys", "Shorts de Hombre",
-  "Leggings", "Tops", "Shorts de Dama", "Descuentos"];
+// Categorías = las etiquetas que usa el menú "Productos" de la tienda (CONFIG.productMenu), así nunca se desfasan.
+const CATEGORIES = [...new Set(["Suplementos", "Ropa Deportiva", "Hombres", "Mujeres", "Accesorios",
+  ...(CONFIG.productMenu || []).flatMap((c) => [...(c.all?.tags || []), ...(c.links || []).flatMap((l) => l.tags || [])])])];
+// Colecciones que mueven secciones de la página: salen arriba como botones.
+const KEY_COLS = [
+  { handle: CONFIG.flashSale?.collection || "ventas-relampago", label: "🔥 Ventas relámpago" },
+  ...(CONFIG.newArrivalsTabs || []).map((t) => ({ handle: t.collection, label: t.key === "women" ? "Novedades Mujer" : t.key === "men" ? "Novedades Hombre" : t.collection })),
+  { handle: "best-seller", label: "Más vendidos" },
+];
 const QUICK = { Talla: ["XS", "S", "M", "L", "XL", "2XL", "3XL", "Unitalla"], Tamaño: ["1 lb", "2 lb", "5 lb"], Sabor: [], Color: ["Negro", "Blanco", "Gris"] };
-const BRANDS = ["Dymatize", "Ghost", "Mutant", "Nutrex", "GAT", "NOW", "USN", "Optimum Nutrition", "Gymshark", "YoungLA", "Darc Sport", "Alphalete"];
+// Marcas de la tienda (CONFIG.brands): escribirla igual hace que el producto salga en su página de marca.
+const BRANDS = (CONFIG.brands || []).map((b) => b.name).sort((a, b) => a.localeCompare(b, "es"));
 
 const ERRORS = {
   auth: "Tu sesión terminó. Vuelve a entrar.",
@@ -104,11 +113,10 @@ function beep(ok = true) {
 // ---------------- Pestañas ----------------
 function showTab(name) {
   $$(".inv-tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
-  $("#tab-scan").hidden = name !== "scan";
-  $("#tab-new").hidden = name !== "new";
-  $("#tab-ml").hidden = name !== "ml";
-  $("#tab-orders").hidden = name !== "orders";
+  $$("main.inv-main").forEach((m) => { m.hidden = m.id !== `tab-${name}`; });
   if (name === "orders") loadOrders();
+  if (name === "cols") loadCols();
+  if (name === "disc") loadDiscounts();
   if (name === "scan") focusScan();
   if (name === "ml") loadMl();
   window.scrollTo({ top: 0 });
@@ -130,6 +138,8 @@ function setMode(m) {
   $("#qtyBox").hidden = m === "look";
   $("#scanForm button[type=submit]").textContent = m === "look" ? "Buscar" : m === "in" ? "Sumar" : "Restar";
   renderSaleMode();
+  $("#batchOpen").hidden = m !== "in";
+  if (m !== "in") $("#batch").hidden = true;
   focusScan();
 }
 $$(".inv-mode").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
@@ -297,7 +307,8 @@ async function searchAssign(text, code, delta) {
       <button class="inv-btn inv-btn--sm inv-btn--primary" data-i="${i}" type="button">${label}</button></li>`).join("");
     $$("button[data-i]", list).forEach((b) => b.addEventListener("click", async () => {
       const m = matches[b.dataset.i];
-      if (m.barcode && !confirm(`Esta variante ya tiene el código ${m.barcode}. ¿Cambiarlo por ${code}?`)) return;
+      if (!(await ask(m.barcode ? "¿Cambiar el código de barras?" : "¿Guardar este código en el producto?",
+        m.barcode ? `${m.product} ${m.variant} ya tiene el código ${m.barcode}. Se cambiará por ${code}.` : `${m.product} ${m.variant} quedará con el código ${code} en Shopify.`))) return;
       b.disabled = true;
       try {
         const r = await api("barcode", { method: "POST", body: { productId: m.productId, variantId: m.id, barcode: code } });
@@ -370,10 +381,15 @@ $("#tagChips").addEventListener("click", (e) => {
   on ? picked.tags.add(b.dataset.tag) : picked.tags.delete(b.dataset.tag);
   b.setAttribute("aria-pressed", String(on));
 });
-$("#brandList").innerHTML = BRANDS.map((b) => `<option value="${esc(b)}">`).join("");
+// (la lista de marcas se llena en start(), cuando ya cargó todo el módulo)
 
 // Colecciones (solo las manuales: las automáticas se llenan solas por sus reglas)
 function renderCollections() {
+  // Botones de las colecciones clave (si existen en Shopify y son manuales).
+  $("#keyCols").innerHTML = KEY_COLS.map((k) => {
+    const c = collections.find((x) => x.handle === k.handle && x.manual);
+    return c ? `<button type="button" class="inv-chip ${k.handle === (CONFIG.flashSale?.collection || "ventas-relampago") ? "inv-chip--flash" : ""}" data-col="${esc(c.id)}" aria-pressed="${picked.cols.has(c.id)}">${esc(k.label)}</button>` : "";
+  }).join("");
   const f = $("#colSearch").value.trim().toLowerCase();
   const list = collections.filter((c) => c.manual && (!f || c.title.toLowerCase().includes(f)));
   $("#collections").innerHTML = list.length ? list.map((c) => `<label class="inv-col"><input type="checkbox" value="${esc(c.id)}" ${picked.cols.has(c.id) ? "checked" : ""}><span>${esc(c.title)}</span></label>`).join("")
@@ -382,7 +398,18 @@ function renderCollections() {
   if (auto && !f) $("#collections").insertAdjacentHTML("beforeend", `<p class="inv-muted inv-cols__note">${auto} colecciones automáticas no salen aquí: el producto entra solo si cumple sus reglas (por ejemplo, por etiqueta).</p>`);
 }
 $("#colSearch").addEventListener("input", renderCollections);
-$("#collections").addEventListener("change", (e) => { if (e.target.checked) picked.cols.add(e.target.value); else picked.cols.delete(e.target.value); });
+$("#collections").addEventListener("change", (e) => { if (e.target.checked) picked.cols.add(e.target.value); else picked.cols.delete(e.target.value); renderCollections(); });
+$("#keyCols").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-col]"); if (!b) return;
+  picked.cols.has(b.dataset.col) ? picked.cols.delete(b.dataset.col) : picked.cols.add(b.dataset.col);
+  renderCollections();
+});
+// Con "precio antes" mayor al precio, se marca sola la categoría Descuentos (la del menú). Se puede quitar a mano.
+form.compareAtPrice.addEventListener("change", () => {
+  const was = num(form.compareAtPrice.value), now = num(form.price.value);
+  const chip = $('#tagChips [data-tag="Descuentos"]');
+  if (chip && was > now && now > 0 && !picked.tags.has("Descuentos")) { picked.tags.add("Descuentos"); chip.setAttribute("aria-pressed", "true"); }
+});
 
 // Opciones y variantes
 function renderOpt(k) {
@@ -502,6 +529,10 @@ form.addEventListener("submit", async (e) => {
     ? combos(options).map((r) => { const d = variantData.get(r.join(" / ")) || {}; return { options: r, price: d.price || price, barcode: (d.barcode || "").trim(), quantity: d.quantity ?? 1, compareAtPrice: form.compareAtPrice.value }; })
     : [{ price, barcode: form.barcode.value.trim(), quantity: form.quantity.value, compareAtPrice: form.compareAtPrice.value }];
   const extraTags = form.tags.value.split(",").map((t) => t.trim()).filter(Boolean);
+  if (form.vendorPick.value === "__new" && !form.vendorNew.value.trim()) { err.textContent = "Escribe el nombre de la marca nueva."; form.vendorNew.focus(); return; }
+  const pieces = variants.reduce((s, v) => s + (Math.trunc(Number(v.quantity)) || 0), 0);
+  if (!(await ask("¿Crear el producto en Shopify?", `${title} · ${variants.length} variante${variants.length === 1 ? "" : "s"} · ${pieces} pieza${pieces === 1 ? "" : "s"}${$("#draft").checked ? " · como borrador" : " · se publica en la tienda"}.`, { ok: "Crear producto" }))) return;
+  let force = false;
 
   btn.disabled = true;
   try {
@@ -511,11 +542,19 @@ form.addEventListener("submit", async (e) => {
       media.push((await api("upload", { method: "POST", body: await shrink(photos[i].file) })).resourceUrl);
     }
     prog.textContent = "Creando el producto en Shopify…";
-    const r = await api("product", { method: "POST", body: {
-      title, description: form.description.value, vendor: form.vendor.value, price,
+    const send = () => api("product", { method: "POST", body: {
+      title, description: form.description.value, vendor: vendorValue(), price, force, weight: form.weight.value, cost: form.cost.value,
       tags: [...picked.tags, ...extraTags], status: $("#draft").checked ? "DRAFT" : "ACTIVE",
       options, variants, media, collectionIds: [...picked.cols],
     } });
+    let r;
+    try { r = await send(); }
+    catch (e1) {
+      if (e1.error !== "title-used") throw e1;
+      // Ya hay uno con el mismo nombre: ¿es el mismo producto? Si no, se crea igual.
+      if (!(await ask("Ya existe un producto con ese nombre", `"${e1.detail}" ya está en Shopify. ¿Crear otro de todos modos?`, { ok: "Crear otro" }))) { prog.textContent = ""; return; }
+      force = true; r = await send();
+    }
     prog.textContent = "";
     showDone(r, $("#draft").checked);
   } catch (e2) {
@@ -550,6 +589,7 @@ function resetNew() {
   $('.inv-opt[data-opt="1"]').hidden = true; $("#addOpt2").hidden = false;
   $("#optionsBox").hidden = true; $("#singleBarcode").hidden = false; $("#singleQty").hidden = false;
   $("#colSearch").value = ""; renderCollections();
+  $("#vendorNewBox").hidden = true; $("#dupCode").hidden = true; $("#dupTitle").hidden = true;
   $("#newError").textContent = "";
 }
 
@@ -597,7 +637,7 @@ function renderMl(syncMsg = "") {
     <p class="inv-muted inv-ml__help">Se vinculan solas las publicaciones cuyo SKU o código universal (GTIN) es igual al SKU o código de barras en Shopify. El stock de Shopify manda: Mercado Libre queda con la misma cantidad. Se revisa sola cada 6 horas.</p>${urls}`;
   $("#mlSync").addEventListener("click", syncMl);
   $("#mlOff").addEventListener("click", async () => {
-    if (!confirm("¿Desconectar Mercado Libre? Las ventas de allá ya no se restarán en Shopify.")) return;
+    if (!(await ask("¿Desconectar Mercado Libre?", "Las ventas de allá ya no se restarán en Shopify.", { danger: true, ok: "Desconectar" }))) return;
     try { await api("ml-disconnect", { method: "POST" }); toast("Mercado Libre desconectado", "ok"); loadMl(); } catch (e) { toast(errText(e), "bad"); }
   });
 
@@ -768,8 +808,8 @@ $("#cart").addEventListener("input", (e) => { if (!e.target.closest("#cartLines"
 $("#cart").addEventListener("change", (e) => { if (e.target.name === "kind") { saveCart(); renderCart(); if (e.target.value === "web") $("#cShopify").focus(); } });
 // Enter en los campos del pedido no debe mandar nada; el lector puede seguir escaneando al campo principal.
 $("#cart").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); e.target.blur(); focusScan(); } });
-$("#cartClear").addEventListener("click", () => {
-  if (cart.lines.length && !confirm("¿Vaciar el pedido en curso?")) return;
+$("#cartClear").addEventListener("click", async () => {
+  if (cart.lines.length && !(await ask("¿Vaciar el pedido en curso?", "Se quitan todos los productos escaneados.", { danger: true, ok: "Vaciar" }))) return;
   cart = { key: newKey(), kind: cart.kind, lines: [] }; fillCartFields(); saveCart(); renderCart(); result.innerHTML = ""; focusScan();
 });
 
@@ -779,7 +819,9 @@ $("#cartClose").addEventListener("click", async () => {
   const web = cart.kind === "web";
   if (web && !cart.shopifyOrder.trim()) { err.textContent = ERRORS["shopify-order"]; $("#cShopify").focus(); return; }
   const short = !web && cart.lines.filter((l) => l.available !== null && l.available !== undefined && l.qty > l.available);
-  if (short?.length && !confirm(`Shopify tiene menos piezas de:\n${short.map((l) => `· ${l.product} ${l.variant} (hay ${l.available})`).join("\n")}\n¿Cerrar la venta de todas formas?`)) return;
+  const sum = cartTotals();
+  const warn = short?.length ? ` Ojo: Shopify tiene menos piezas de ${short.map((l) => `${l.product} ${l.variant} (hay ${l.available})`).join(", ")}.` : "";
+  if (!(await ask(web ? "¿Guardar el comprobante?" : "¿Cerrar la venta?", `${sum.pieces} pieza${sum.pieces === 1 ? "" : "s"} · total ${mxn(sum.total)}.${web ? " No baja inventario." : " Baja el inventario en Shopify."}${warn}`, { ok: web ? "Guardar" : "Cerrar venta" }))) return;
   btn.disabled = true; btn.textContent = "Guardando…";
   try {
     const { order } = await api("orders-create", { method: "POST", body: {
@@ -972,8 +1014,8 @@ dialog.addEventListener("click", async (e) => {
   if (b.dataset.act === "cancel") {
     const msg = o.kind === "local" && ["applied", "partial"].includes(o.stock)
       ? `¿Cancelar ${o.id}? Las piezas regresan al inventario de Shopify.` : `¿Cancelar ${o.id}? Queda en el historial como cancelado.`;
-    reason = prompt(`${msg}\n\nMotivo (opcional):`, "");
-    if (reason === null) return;
+    reason = await ask(`¿Cancelar ${o.id}?`, msg, { danger: true, ok: "Cancelar pedido", input: "Motivo (opcional)" });
+    if (reason === false) return;
     action = "orders-cancel";
   }
   b.disabled = true;
@@ -987,14 +1029,747 @@ dialog.addEventListener("click", async (e) => {
 
 fillCartFields();
 
+// ======================================================================
+//  CONFIRMAR (ventana propia; no se usa al escanear para no frenar)
+// ======================================================================
+// Devuelve true/false. Con input: devuelve el texto escrito (puede ser "") o false si se cancela.
+function ask(title, text = "", { ok = "Confirmar", danger = false, input = "" } = {}) {
+  const d = $("#askDialog");
+  $("#askTitle").textContent = title;
+  $("#askText").textContent = text;
+  $("#askText").hidden = !text;
+  $("#askInputBox").hidden = !input;
+  $("#askInputLabel").textContent = input;
+  $("#askInput").value = "";
+  const btn = $("#askOk");
+  btn.textContent = ok;
+  btn.classList.toggle("inv-btn--dangerfill", danger);
+  d.returnValue = "cancel";
+  return new Promise((resolve) => {
+    d.addEventListener("close", () => {
+      const yes = d.returnValue === "ok";
+      resolve(yes ? (input ? $("#askInput").value.trim() : true) : false);
+      setTimeout(focusScan, 0);
+    }, { once: true });
+    d.showModal();
+    (input ? $("#askInput") : btn).focus();
+  });
+}
+
+// ======================================================================
+//  MARCAS (seleccionables, sin duplicados por mayúsculas)
+// ======================================================================
+const brandKey = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "");
+const GENERIC_V = new Set((CONFIG.genericVendors || []).map(brandKey));
+let shopVendors = [];
+// Lista única: primero las marcas de la tienda (CONFIG.brands), luego las que ya existen en Shopify con otro nombre.
+function vendorList() {
+  const seen = new Map();
+  for (const b of CONFIG.brands || []) {
+    seen.set(brandKey(b.name), b.name);
+    for (const a of b.aliases || []) if (!seen.has(brandKey(a))) seen.set(brandKey(a), b.name);
+  }
+  const names = new Set((CONFIG.brands || []).map((b) => b.name));
+  for (const v of shopVendors) { const k = brandKey(v); if (!k || GENERIC_V.has(k) || seen.has(k)) continue; seen.set(k, v); names.add(v); }
+  return { names: [...names].sort((a, b) => a.localeCompare(b, "es")), canon: seen };
+}
+// Convierte lo escrito a la marca existente si ya hay una igual (Gymshark = GYMSHARK = gym shark).
+function canonVendor(v) {
+  const t = String(v || "").trim();
+  if (!t) return "";
+  return vendorList().canon.get(brandKey(t)) || t;
+}
+function vendorOptions(current = "") {
+  const { names } = vendorList();
+  const cur = canonVendor(current);
+  const list = cur && !GENERIC_V.has(brandKey(cur)) && !names.includes(cur) ? [cur, ...names] : names;
+  return `<option value="">Sin marca / la tomo del nombre</option>` +
+    list.map((n) => `<option value="${esc(n)}" ${n === cur ? "selected" : ""}>${esc(n)}</option>`).join("") +
+    `<option value="__new">+ Marca nueva…</option>`;
+}
+function renderVendors() { if (form?.vendorPick) form.vendorPick.innerHTML = vendorOptions(form.vendorPick.value); }
+function vendorValue(sel = form.vendorPick, typed = form.vendorNew) {
+  return sel.value === "__new" ? canonVendor(typed.value) : sel.value;
+}
+$("#vendorPick").addEventListener("change", (e) => { $("#vendorNewBox").hidden = e.target.value !== "__new"; if (e.target.value === "__new") form.vendorNew.focus(); });
+form.vendorNew.addEventListener("change", () => {
+  const c = canonVendor(form.vendorNew.value);
+  if (c && c !== form.vendorNew.value.trim() && vendorList().names.includes(c)) {
+    form.vendorPick.value = c; $("#vendorNewBox").hidden = true; form.vendorNew.value = "";
+    toast(`Esa marca ya existe como "${c}": se usará esa`, "ok");
+  }
+});
+
+// ======================================================================
+//  PRODUCTO NUEVO: avisar si el código o el producto ya existen
+// ======================================================================
+async function checkCode(code, box) {
+  code = String(code || "").trim();
+  if (!box) return false;
+  if (!code) { box.hidden = true; return false; }
+  try {
+    const { matches } = await api("lookup", { params: { code } });
+    const m = matches.find((x) => x.barcode === code) || matches[0];
+    if (!m) { box.hidden = true; return false; }
+    box.hidden = false;
+    box.innerHTML = `⚠️ El código <b>${esc(code)}</b> ya es de <b>${esc(m.product)}${m.variant ? ` · ${esc(m.variant)}` : ""}</b>.
+      <button type="button" class="inv-link" data-edit-product="${esc(m.productId)}">Abrir ese producto para editarlo</button>`;
+    return true;
+  } catch { box.hidden = true; return false; }
+}
+form.barcode.addEventListener("change", () => checkCode(form.barcode.value, $("#dupCode")));
+$("#variants").addEventListener("change", async (e) => {
+  if (e.target.dataset.f !== "barcode" || !e.target.value.trim()) return;
+  const inp = e.target;
+  const { matches } = await api("lookup", { params: { code: inp.value.trim() } }).catch(() => ({ matches: [] }));
+  inp.classList.toggle("is-bad", !!matches.length);
+  if (matches.length) toast(`Ese código ya es de ${matches[0].product} ${matches[0].variant}`, "bad");
+});
+let titleT;
+form.title.addEventListener("input", () => { clearTimeout(titleT); titleT = setTimeout(checkTitle, 700); });
+async function checkTitle() {
+  const t = form.title.value.trim(), box = $("#dupTitle");
+  if (t.length < 4) { box.hidden = true; return; }
+  const words = brandKey(t).length ? t.toLowerCase().split(/\s+/).filter((w) => w.length > 2).slice(0, 4) : [];
+  try {
+    const { products } = await api("products-find", { params: { q: words.join(" ") || t } });
+    const near = products.slice(0, 4);
+    if (!near.length) { box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = `¿Ya existe? Productos parecidos en Shopify:<ul>${near.map((p) => `<li>${esc(p.title)} <small class="inv-muted">${p.status === "ACTIVE" ? "" : "· " + esc(STATUS[p.status] || p.status)}</small>
+      <button type="button" class="inv-link" data-edit-product="${esc(p.id)}">Editar</button></li>`).join("")}</ul>`;
+  } catch { box.hidden = true; }
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-edit-product]"); if (!b) return;
+  showTab("new"); setSeg("edit"); openEditor(b.dataset.editProduct);
+});
+
+// ======================================================================
+//  ENTRADA DE VARIOS CÓDIGOS A LA VEZ (solo Entrada)
+// ======================================================================
+let batchRows = [];
+$("#batchOpen").addEventListener("click", () => { $("#batch").hidden = false; $("#batchText").focus(); });
+$("#batchClose").addEventListener("click", () => { $("#batch").hidden = true; focusScan(); });
+$("#batchText").addEventListener("input", () => { $("#batchApply").disabled = true; });
+function parseBatch(txt) {
+  const map = new Map();
+  for (const raw of txt.split(/\n|,|;/)) {
+    const line = raw.trim(); if (!line) continue;
+    const m = line.match(/^(\S+?)(?:\s*[x×*]\s*|\s+)(\d{1,4})$/i);
+    const code = m ? m[1] : line.split(/\s+/)[0];
+    const n = m ? Number(m[2]) : 1;
+    map.set(code, (map.get(code) || 0) + n);
+  }
+  return [...map].map(([code, qty]) => ({ code, qty }));
+}
+$("#batchCheck").addEventListener("click", async () => {
+  batchRows = parseBatch($("#batchText").value);
+  const ul = $("#batchList");
+  if (!batchRows.length) { ul.innerHTML = `<li class="inv-muted">Escribe al menos un código.</li>`; return; }
+  ul.innerHTML = `<li class="inv-muted"><span class="inv-spin"></span> Revisando ${batchRows.length} código${batchRows.length === 1 ? "" : "s"}…</li>`;
+  for (let i = 0; i < batchRows.length; i += 4) {
+    await Promise.all(batchRows.slice(i, i + 4).map(async (r) => {
+      try { const { matches } = await api("lookup", { params: { code: r.code } }); r.matches = matches; r.v = matches.length === 1 ? matches[0] : null; }
+      catch (e) { r.error = errText(e); }
+    }));
+  }
+  renderBatch();
+});
+function renderBatch() {
+  const ok = batchRows.filter((r) => r.v && !r.done);
+  $("#batchList").innerHTML = batchRows.map((r, i) => {
+    const v = r.v;
+    const state = r.done ? `<b class="inv-ok">✓ quedan ${esc(r.after)}</b>` : r.error ? `<span class="inv-error">${esc(r.error)}</span>`
+      : !r.matches?.length ? `<span class="inv-error">No existe ese código</span>` : r.matches.length > 1 ? `<span class="inv-error">Lo tienen ${r.matches.length} productos: escanéalo solo</span>`
+      : `<span class="inv-muted">${esc(v.available ?? "—")} → <b>${esc((v.available ?? 0) + r.qty)}</b></span>`;
+    return `<li class="inv-brow ${r.done ? "is-done" : ""}"><span class="inv-hist__delta is-in">+${r.qty}</span>
+      <span class="inv-hist__txt">${v ? `${esc(v.product)}${v.variant ? ` <small>${esc(v.variant)}</small>` : ""}` : esc(r.code)}<small class="inv-muted">${esc(r.code)}</small></span>${state}</li>`;
+  }).join("");
+  const pcs = ok.reduce((s, r) => s + r.qty, 0);
+  $("#batchApply").disabled = !ok.length;
+  $("#batchApply").textContent = ok.length ? `Sumar ${pcs} pieza${pcs === 1 ? "" : "s"} (${ok.length} producto${ok.length === 1 ? "" : "s"})` : "Sumar todo";
+}
+$("#batchApply").addEventListener("click", async () => {
+  const ok = batchRows.filter((r) => r.v && !r.done);
+  const pcs = ok.reduce((s, r) => s + r.qty, 0);
+  if (!ok.length || !(await ask("¿Sumar todo al inventario?", `${pcs} piezas de ${ok.length} productos entran a Shopify.`, { ok: "Sumar" }))) return;
+  const btn = $("#batchApply"); btn.disabled = true;
+  for (const r of ok) {
+    try {
+      const res = await api("adjust", { method: "POST", body: { inventoryItemId: r.v.inventoryItemId, delta: r.qty } });
+      r.done = true; r.after = res.available;
+      addHistory({ id: Date.now() + Math.random(), at: Date.now(), code: r.code, product: r.v.product, variant: r.v.variant, image: r.v.image,
+        inventoryItemId: r.v.inventoryItemId, delta: r.qty, after: res.available });
+    } catch (e) { r.error = errText(e); }
+    renderBatch();
+  }
+  beep(!batchRows.some((r) => r.error));
+  if (batchRows.every((r) => r.done || !r.v)) { toast("Entrada aplicada", "ok"); $("#batchText").value = ""; }
+});
+
+// ======================================================================
+//  EDITAR PRODUCTO
+// ======================================================================
+const STATUS = { ACTIVE: "Activo", DRAFT: "Borrador", ARCHIVED: "Archivado" };
+function setSeg(seg) {
+  $$(".inv-seg [data-seg]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.seg === seg)));
+  $("#createBox").hidden = seg !== "create";
+  $("#editBox").hidden = seg !== "edit";
+  if (seg === "edit" && !$("#editList").children.length && !$("#editor").innerHTML) findProducts("");
+}
+$$(".inv-seg [data-seg]").forEach((b) => b.addEventListener("click", () => setSeg(b.dataset.seg)));
+let findT;
+$("#editQ").addEventListener("input", (e) => { clearTimeout(findT); findT = setTimeout(() => findProducts(e.target.value), 300); });
+$("#editQ").addEventListener("keydown", async (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  const v = e.target.value.trim();
+  if (/^\d{6,}$/.test(v)) { // escaneado: abrir directo
+    const { matches } = await api("lookup", { params: { code: v } }).catch(() => ({ matches: [] }));
+    if (matches[0]) { openEditor(matches[0].productId); return; }
+    toast("Ese código no está en ningún producto", "bad");
+  } else findProducts(v);
+});
+async function findProducts(q) {
+  const ul = $("#editList");
+  ul.innerHTML = `<li class="inv-muted"><span class="inv-spin"></span> Buscando…</li>`;
+  try {
+    const { products } = await api("products-find", { params: { q } });
+    ul.innerHTML = products.length ? (q ? "" : `<li class="inv-muted">Modificados recientemente:</li>`) + products.map((p) => `<li><button type="button" class="inv-pick" data-edit-product="${esc(p.id)}">
+      ${p.image ? `<img src="${esc(p.image)}" alt="" width="48" height="48">` : `<span class="inv-assign__noimg"></span>`}
+      <span>${esc(p.title)} <small class="inv-muted">${esc(p.vendor || "")}${p.variants > 1 ? ` · ${p.variants} variantes` : ""}${p.status !== "ACTIVE" ? ` · ${esc(STATUS[p.status] || p.status)}` : ""}</small></span>
+      <b>${esc(p.stock ?? "—")}</b></button></li>`).join("") : `<li class="inv-muted">Sin resultados.</li>`;
+  } catch (e) { ul.innerHTML = `<li class="inv-error">${esc(errText(e))}</li>`; }
+}
+
+let ed = null; // { p (original), photosAdd: [{file,url}], mediaRemove:Set, mediaFirst, del:Set, add:[] }
+async function openEditor(id) {
+  const box = $("#editor");
+  box.innerHTML = `<div class="inv-card"><span class="inv-spin"></span> Cargando producto…</div>`;
+  $("#editList").innerHTML = "";
+  try {
+    const { product } = await api("product-get", { params: { id } });
+    ed = { p: product, photosAdd: [], mediaRemove: new Set(), mediaFirst: null, del: new Set(), add: [] };
+    renderEditor();
+    box.scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (e) { box.innerHTML = errorCard(errText(e)); }
+}
+
+function renderEditor() {
+  const p = ed.p, box = $("#editor");
+  const otherTags = p.tags.filter((t) => !CATEGORIES.includes(t));
+  const inCols = new Set(p.collections.map((c) => c.id));
+  const w = p.variants[0] || {};
+  const hasOpts = p.options.length > 0;
+  box.innerHTML = `<form class="inv-new" id="editForm" autocomplete="off" novalidate>
+    <section class="inv-card inv-ehead">
+      ${p.media[0] ? `<img src="${esc(p.media[0].url)}" alt="" width="72" height="72">` : ""}
+      <div><p class="inv-res__title">${esc(p.title)}</p>
+        <p class="inv-muted">${esc(STATUS[p.status] || p.status)} · ${p.variants.length} variante${p.variants.length === 1 ? "" : "s"}
+        ${p.status === "ACTIVE" ? ` · <a class="inv-link" href="/producto.html?handle=${encodeURIComponent(p.handle)}" target="_blank" rel="noopener">Ver en la tienda</a>` : ""}</p></div>
+      <button type="button" class="inv-link" id="edBack">← Otro producto</button>
+    </section>
+    <section class="inv-card">
+      <h2>Datos</h2>
+      <label class="inv-field"><span>Nombre *</span><input name="title" maxlength="255" value="${esc(p.title)}"></label>
+      <div class="inv-row">
+        <label class="inv-field"><span>Marca</span><select name="vendorPick">${vendorOptions(p.vendor)}</select></label>
+        <label class="inv-field"><span>Estado</span><select name="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === p.status ? "selected" : ""}>${v}${k === "ACTIVE" ? " (se ve en la tienda)" : ""}</option>`).join("")}</select></label>
+      </div>
+      <label class="inv-field" data-vnew hidden><span>Nombre de la marca nueva</span><input name="vendorNew" maxlength="120"></label>
+      <label class="inv-field"><span>Descripción</span><textarea name="description" rows="5">${esc(p.description)}</textarea></label>
+      <div class="inv-row">
+        <label class="inv-field"><span>Peso con empaque (kg)</span><input name="weight" inputmode="decimal" value="${esc(w.weight ?? "")}" placeholder="Ej. 1.2"></label>
+        <label class="inv-field"><span>Costo por pieza</span><input name="cost" inputmode="decimal" value="${esc(w.cost ?? "")}" placeholder="$0.00"></label>
+      </div>
+    </section>
+    <section class="inv-card">
+      <h2>Precios, códigos y variantes</h2>
+      <p class="inv-muted">Las piezas en tienda se cambian con el escáner (Entrada / Salida).</p>
+      <div class="inv-evars">
+        <div class="inv-evhead"><span>Variante</span><span>Precio</span><span>Precio antes</span><span>Código de barras</span><span>En tienda</span><span></span></div>
+        ${p.variants.map((v) => `<div class="inv-evrow ${ed.del.has(v.id) ? "is-del" : ""}" data-vid="${esc(v.id)}">
+          <b>${esc(v.title || "Única")}</b>
+          <input data-f="price" inputmode="decimal" value="${esc(v.price)}" aria-label="Precio">
+          <input data-f="compareAtPrice" inputmode="decimal" value="${esc(v.compareAtPrice)}" placeholder="—" aria-label="Precio antes">
+          <input data-f="barcode" inputmode="none" value="${esc(v.barcode)}" placeholder="Escanear" data-scan aria-label="Código de barras">
+          <span class="inv-evrow__stock">${esc(v.available ?? "—")}</span>
+          ${p.variants.length > 1 ? `<button type="button" class="inv-cline__del" data-vdel="${esc(v.id)}" aria-label="Borrar variante" title="Borrar variante">×</button>` : "<span></span>"}
+        </div>`).join("")}
+      </div>
+      ${hasOpts ? `<div class="inv-eadd">
+        <h3>Agregar variante</h3>
+        <div class="inv-eadd__row">${p.options.map((o, k) => `<input data-o="${k}" placeholder="${esc(o.name)}" list="opt-${k}" aria-label="${esc(o.name)}"><datalist id="opt-${k}">${o.values.map((v) => `<option value="${esc(v)}">`).join("")}</datalist>`).join("")}
+          <input data-a="price" inputmode="decimal" placeholder="Precio" value="${esc(w.price || "")}"><input data-a="barcode" inputmode="none" placeholder="Código" data-scan><input data-a="quantity" type="number" min="0" value="0" aria-label="Piezas">
+          <button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" id="edAddVar">Agregar</button></div>
+        <ul class="inv-list" id="edNewVars">${ed.add.map((a, i) => `<li class="inv-hist"><span class="inv-hist__delta is-in">+</span><span class="inv-hist__txt">${esc(a.options.join(" / "))}<small class="inv-muted">${mxn(a.price)} · ${a.quantity} pzs${a.barcode ? " · " + esc(a.barcode) : ""}</small></span><button type="button" class="inv-link" data-unadd="${i}">Quitar</button></li>`).join("")}</ul>
+      </div>` : `<p class="inv-muted">Este producto no tiene tallas ni opciones. Para agregárselas, créalo como producto nuevo con opciones.</p>`}
+    </section>
+    <section class="inv-card">
+      <h2>Fotos</h2>
+      <div class="inv-photos" id="edPhotos"></div>
+    </section>
+    <section class="inv-card">
+      <h2>Dónde aparece</h2>
+      <h3>Categorías</h3>
+      <div class="inv-chips" id="edTags">${CATEGORIES.map((c) => `<button type="button" class="inv-chip" data-tag="${esc(c)}" aria-pressed="${p.tags.includes(c)}">${esc(c)}</button>`).join("")}</div>
+      <label class="inv-field"><span>Otras etiquetas <small>(separadas por coma)</small></span><input name="tags" value="${esc(otherTags.join(", "))}"></label>
+      <h3>Colecciones</h3>
+      <div class="inv-chips inv-keycols" id="edKeyCols">${KEY_COLS.map((k) => { const c = collections.find((x) => x.handle === k.handle && x.manual); return c ? `<button type="button" class="inv-chip ${k.handle === (CONFIG.flashSale?.collection || "ventas-relampago") ? "inv-chip--flash" : ""}" data-col="${esc(c.id)}" aria-pressed="${inCols.has(c.id)}">${esc(k.label)}</button>` : ""; }).join("")}</div>
+      <div class="inv-cols" id="edCols">${collections.filter((c) => c.manual).map((c) => `<label class="inv-col"><input type="checkbox" value="${esc(c.id)}" ${inCols.has(c.id) ? "checked" : ""}><span>${esc(c.title)}</span></label>`).join("")}</div>
+    </section>
+    <section class="inv-card inv-submit">
+      <button class="inv-btn inv-btn--primary inv-btn--block inv-btn--lg" type="submit" id="edSave">Guardar cambios en Shopify</button>
+      <p class="inv-error" id="edError" role="alert"></p>
+      <p class="inv-progress" id="edProgress" aria-live="polite"></p>
+      <button type="button" class="inv-btn inv-btn--ghost inv-btn--danger inv-btn--sm" id="edDelete">Borrar producto</button>
+    </section>
+  </form>`;
+  renderEdPhotos();
+  const f = $("#editForm");
+  f.vendorPick.addEventListener("change", () => { $("[data-vnew]", f).hidden = f.vendorPick.value !== "__new"; });
+  $("#edBack").addEventListener("click", () => { ed = null; $("#editor").innerHTML = ""; findProducts($("#editQ").value); $("#editQ").focus(); });
+  $("#edTags").addEventListener("click", (e) => { const b = e.target.closest("[data-tag]"); if (b) b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); });
+  $("#edKeyCols").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-col]"); if (!b) return;
+    const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(on));
+    const cb = $(`#edCols input[value="${CSS.escape(b.dataset.col)}"]`); if (cb) cb.checked = on;
+  });
+  $("#edCols").addEventListener("change", (e) => { const b = $(`#edKeyCols [data-col="${CSS.escape(e.target.value)}"]`); if (b) b.setAttribute("aria-pressed", String(e.target.checked)); });
+  f.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); if (e.target.matches("[data-f=barcode]")) e.target.dispatchEvent(new Event("change", { bubbles: true })); } });
+  f.addEventListener("change", async (e) => {
+    if (!e.target.matches('[data-f="barcode"], [data-a="barcode"]') || !e.target.value.trim()) return;
+    const code = e.target.value.trim(), vid = e.target.closest("[data-vid]")?.dataset.vid;
+    const { matches } = await api("lookup", { params: { code } }).catch(() => ({ matches: [] }));
+    const other = matches.filter((m) => m.id !== vid);
+    e.target.classList.toggle("is-bad", !!other.length);
+    if (other.length) toast(`Ese código ya es de ${other[0].product} ${other[0].variant}`, "bad");
+  });
+  f.addEventListener("click", async (e) => {
+    const del = e.target.closest("[data-vdel]");
+    if (del) { ed.del.has(del.dataset.vdel) ? ed.del.delete(del.dataset.vdel) : ed.del.add(del.dataset.vdel); del.closest(".inv-evrow").classList.toggle("is-del"); return; }
+    const un = e.target.closest("[data-unadd]");
+    if (un) { ed.add.splice(Number(un.dataset.unadd), 1); keepAndRender(); }
+  });
+  $("#edAddVar")?.addEventListener("click", () => {
+    const opts = p.options.map((o, k) => $(`[data-o="${k}"]`, f).value.trim());
+    if (opts.some((x) => !x)) { toast("Escribe cada opción de la variante", "bad"); return; }
+    const key = opts.join(" / ").toLowerCase();
+    if (p.variants.some((v) => v.options.join(" / ").toLowerCase() === key) || ed.add.some((a) => a.options.join(" / ").toLowerCase() === key)) { toast("Esa variante ya existe", "bad"); return; }
+    const price = $('[data-a="price"]', f).value.trim();
+    if (!(num(price) > 0)) { toast("Pon el precio de la variante", "bad"); return; }
+    ed.add.push({ options: opts, price, barcode: $('[data-a="barcode"]', f).value.trim(), quantity: Math.max(0, Math.trunc(Number($('[data-a="quantity"]', f).value) || 0)) });
+    keepAndRender();
+  });
+  f.addEventListener("submit", saveEditor);
+  $("#edDelete").addEventListener("click", async () => {
+    if (!(await ask("¿Borrar este producto?", `${p.title} se borra de Shopify y de la tienda. No se puede deshacer. Si solo quieres ocultarlo, cambia el estado a Borrador o Archivado.`, { danger: true, ok: "Borrar producto" }))) return;
+    try { await api("product-delete", { method: "POST", body: { id: p.id } }); toast("Producto borrado", "ok"); ed = null; $("#editor").innerHTML = ""; findProducts(""); }
+    catch (err) { toast(errText(err), "bad"); }
+  });
+}
+// Vuelve a pintar el editor sin perder lo que ya se escribió.
+function keepAndRender() {
+  const f = $("#editForm"); if (!f) return renderEditor();
+  const keep = {};
+  for (const el of f.querySelectorAll("input[name], textarea[name], select[name]")) keep[el.name] = el.value;
+  const rows = {};
+  for (const r of $$("[data-vid]", f)) rows[r.dataset.vid] = Object.fromEntries($$("[data-f]", r).map((i) => [i.dataset.f, i.value]));
+  const tags = $$("#edTags [aria-pressed=true]").map((b) => b.dataset.tag);
+  const cols = $$("#edCols input:checked").map((i) => i.value);
+  renderEditor();
+  const g = $("#editForm");
+  for (const [k, v] of Object.entries(keep)) if (g.elements[k]) g.elements[k].value = v;
+  for (const [vid, vals] of Object.entries(rows)) { const r = $(`[data-vid="${CSS.escape(vid)}"]`, g); if (r) for (const [k, v] of Object.entries(vals)) $(`[data-f="${k}"]`, r).value = v; }
+  $$("#edTags [data-tag]").forEach((b) => b.setAttribute("aria-pressed", String(tags.includes(b.dataset.tag))));
+  $$("#edCols input").forEach((i) => { i.checked = cols.includes(i.value); });
+  $$("#edKeyCols [data-col]").forEach((b) => b.setAttribute("aria-pressed", String(cols.includes(b.dataset.col))));
+  $("[data-vnew]", g).hidden = g.vendorPick.value !== "__new";
+}
+function renderEdPhotos() {
+  const box = $("#edPhotos"); if (!box) return;
+  const cur = ed.p.media.filter((m) => !ed.mediaRemove.has(m.id));
+  const mainId = ed.mediaFirst || cur[0]?.id;
+  box.innerHTML = cur.map((m) => `<figure class="inv-photo ${m.id === mainId ? "is-main" : ""}"><img src="${esc(m.url)}" alt="">
+      ${m.id === mainId ? `<figcaption>Principal</figcaption>` : `<button type="button" class="inv-photo__btn" data-mfirst="${esc(m.id)}" title="Hacer principal">★</button>`}
+      <button type="button" class="inv-photo__btn inv-photo__del" data-mdel="${esc(m.id)}" title="Quitar">×</button></figure>`).join("") +
+    ed.photosAdd.map((p, i) => `<figure class="inv-photo is-new"><img src="${esc(p.url)}" alt=""><figcaption>Nueva</figcaption>
+      <button type="button" class="inv-photo__btn inv-photo__del" data-pdel="${i}" title="Quitar">×</button></figure>`).join("") +
+    `<label class="inv-photos__add"><input type="file" accept="image/*" multiple id="edPhotoInput"><span>+ Agregar fotos</span></label>`;
+  $("#edPhotoInput").addEventListener("change", (e) => { for (const file of e.target.files) if (file.type.startsWith("image/")) ed.photosAdd.push({ file, url: URL.createObjectURL(file) }); renderEdPhotos(); });
+  box.onclick = async (e) => {
+    const d = e.target.closest("[data-mdel]"), f1 = e.target.closest("[data-mfirst]"), pd = e.target.closest("[data-pdel]");
+    if (d && (await ask("¿Quitar esta foto?", "Se borra del producto al guardar los cambios.", { danger: true, ok: "Quitar" }))) { ed.mediaRemove.add(d.dataset.mdel); if (ed.mediaFirst === d.dataset.mdel) ed.mediaFirst = null; renderEdPhotos(); }
+    if (f1) { ed.mediaFirst = f1.dataset.mfirst; renderEdPhotos(); }
+    if (pd) { URL.revokeObjectURL(ed.photosAdd[pd.dataset.pdel].url); ed.photosAdd.splice(Number(pd.dataset.pdel), 1); renderEdPhotos(); }
+  };
+}
+
+async function saveEditor(e) {
+  e.preventDefault();
+  const f = $("#editForm"), p = ed.p, err = $("#edError"), prog = $("#edProgress"), btn = $("#edSave");
+  err.textContent = "";
+  const body = { id: p.id }, changes = [];
+  const title = f.title.value.trim();
+  if (!title) { err.textContent = ERRORS.title; return; }
+  if (f.vendorPick.value === "__new" && !f.vendorNew.value.trim()) { err.textContent = "Escribe el nombre de la marca nueva."; return; }
+  if (title !== p.title) { body.title = title; changes.push("nombre"); }
+  const vendor = vendorValue(f.vendorPick, f.vendorNew);
+  if (vendor !== (GENERIC_V.has(brandKey(p.vendor)) ? "" : canonVendor(p.vendor)) && !(vendor === "" && GENERIC_V.has(brandKey(p.vendor)))) { body.vendor = vendor; changes.push("marca"); }
+  if (f.status.value !== p.status) { body.status = f.status.value; body.publish = f.status.value === "ACTIVE"; changes.push(`estado: ${STATUS[f.status.value]}`); }
+  if (f.description.value.trim() !== p.description.trim()) { body.description = f.description.value; changes.push("descripción"); }
+  const tags = [...$$("#edTags [aria-pressed=true]").map((b) => b.dataset.tag), ...f.tags.value.split(",").map((t) => t.trim()).filter(Boolean)];
+  const same = (a, b) => a.length === b.length && [...a].sort().join("|") === [...b].sort().join("|");
+  if (!same([...new Set(tags)], p.tags)) { body.tags = [...new Set(tags)]; changes.push("categorías"); }
+  // Variantes
+  const w0 = p.variants[0] || {};
+  const weightCh = f.weight.value.trim() !== String(w0.weight ?? "").trim() && f.weight.value.trim() !== "";
+  const costCh = f.cost.value.trim() !== String(w0.cost ?? "").trim() && f.cost.value.trim() !== "";
+  const vrows = [];
+  for (const r of $$("[data-vid]", f)) {
+    const v = p.variants.find((x) => x.id === r.dataset.vid); if (!v || ed.del.has(v.id)) continue;
+    const val = (k) => $(`[data-f="${k}"]`, r).value.trim();
+    if (!(num(val("price")) > 0)) { err.textContent = `Revisa el precio de ${v.title || "la variante"}.`; return; }
+    const out = { id: v.id }; let ch = false;
+    if (num(val("price")) !== num(v.price)) { out.price = val("price"); ch = true; }
+    if (num(val("compareAtPrice")) !== num(v.compareAtPrice)) { out.compareAtPrice = val("compareAtPrice"); ch = true; }
+    if (val("barcode") !== v.barcode) { out.barcode = val("barcode"); out.barcodeChanged = true; ch = true; }
+    if (weightCh) { out.weight = f.weight.value; ch = true; }
+    if (costCh) { out.cost = f.cost.value; ch = true; }
+    if (ch) { if (out.price === undefined) out.price = val("price"); vrows.push(out); }
+  }
+  if (vrows.length) { body.variants = vrows; changes.push(`${vrows.length} variante${vrows.length === 1 ? "" : "s"} (precio/código/peso/costo)`); }
+  if (ed.add.length) { body.variantsAdd = ed.add; body.optionNames = p.options.map((o) => o.name); changes.push(`${ed.add.length} variante${ed.add.length === 1 ? "" : "s"} nueva${ed.add.length === 1 ? "" : "s"}`); }
+  if (ed.del.size) { body.variantsDelete = [...ed.del]; changes.push(`borrar ${ed.del.size} variante${ed.del.size === 1 ? "" : "s"}`); }
+  if (ed.mediaRemove.size) { body.mediaRemove = [...ed.mediaRemove]; changes.push(`quitar ${ed.mediaRemove.size} foto${ed.mediaRemove.size === 1 ? "" : "s"}`); }
+  if (ed.mediaFirst && ed.mediaFirst !== p.media[0]?.id) { body.mediaFirst = ed.mediaFirst; changes.push("foto principal"); }
+  if (ed.photosAdd.length) changes.push(`${ed.photosAdd.length} foto${ed.photosAdd.length === 1 ? "" : "s"} nueva${ed.photosAdd.length === 1 ? "" : "s"}`);
+  const cols = new Set($$("#edCols input:checked").map((i) => i.value)), had = new Set(p.collections.map((c) => c.id));
+  const manualIds = new Set(collections.filter((c) => c.manual).map((c) => c.id));
+  body.collectionsAdd = [...cols].filter((c) => !had.has(c));
+  body.collectionsRemove = [...had].filter((c) => manualIds.has(c) && !cols.has(c));
+  const colName = (id) => collections.find((c) => c.id === id)?.title || "colección";
+  if (body.collectionsAdd.length) changes.push(`agregar a ${body.collectionsAdd.map(colName).join(", ")}`);
+  if (body.collectionsRemove.length) changes.push(`quitar de ${body.collectionsRemove.map(colName).join(", ")}`);
+  if (!changes.length) { toast("No hay cambios que guardar"); return; }
+  const danger = ed.del.size > 0 || ed.mediaRemove.size > 0;
+  if (!(await ask("¿Guardar cambios en Shopify?", `${p.title}: ${changes.join(" · ")}.`, { ok: "Guardar", danger }))) return;
+  btn.disabled = true;
+  try {
+    body.mediaAdd = [];
+    for (let i = 0; i < ed.photosAdd.length; i++) {
+      prog.textContent = `Subiendo foto ${i + 1} de ${ed.photosAdd.length}…`;
+      body.mediaAdd.push((await api("upload", { method: "POST", body: await shrink(ed.photosAdd[i].file) })).resourceUrl);
+    }
+    prog.textContent = "Guardando en Shopify…";
+    const r = await api("product-save", { method: "POST", body });
+    ed = { p: r.product, photosAdd: [], mediaRemove: new Set(), mediaFirst: null, del: new Set(), add: [] };
+    renderEditor();
+    toast("Cambios guardados", "ok");
+    if (r.warnings?.length) $("#edError").textContent = "Detalles: " + r.warnings.join(" · ");
+  } catch (e2) { prog.textContent = ""; err.textContent = errText(e2); btn.disabled = false; }
+}
+
+// ======================================================================
+//  COLECCIONES Y PORTADA
+// ======================================================================
+const FLASH_HANDLE = CONFIG.flashSale?.collection || "ventas-relampago";
+async function loadCols() {
+  renderColList();
+  loadHero();
+}
+function renderColList() {
+  const f = brandKey($("#colQ").value);
+  const rank = (c) => c.handle === FLASH_HANDLE ? 0 : KEY_COLS.some((k) => k.handle === c.handle) ? 1 : c.manual ? 2 : 3;
+  const list = collections.filter((c) => c.handle !== "portada" && (!f || brandKey(c.title).includes(f))).sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title, "es"));
+  $("#colList").innerHTML = list.map((c) => `<button type="button" class="inv-chip ${c.handle === FLASH_HANDLE ? "inv-chip--flash" : ""}" data-open-col="${esc(c.id)}" aria-pressed="false">
+    ${c.handle === FLASH_HANDLE ? "🔥 " : ""}${esc(c.title)}${c.manual ? "" : " <small>(auto)</small>"}</button>`).join("") || `<p class="inv-muted">Ninguna coincide.</p>`;
+}
+$("#colQ").addEventListener("input", renderColList);
+$("#colList").addEventListener("click", (e) => { const b = e.target.closest("[data-open-col]"); if (b) openCol(b.dataset.openCol, $("#colEditor")); });
+$("#colNew").addEventListener("click", async () => {
+  const title = await ask("Nueva colección", "Se crea vacía, con orden manual, y se publica en la tienda.", { ok: "Crear", input: "Nombre de la colección" });
+  if (!title) return;
+  try {
+    const r = await api("collection-create", { method: "POST", body: { title } });
+    collections.push(r.collection); renderColList(); renderCollections();
+    toast("Colección creada", "ok"); openCol(r.collection.id, $("#colEditor"));
+  } catch (e) { toast(errText(e), "bad"); }
+});
+
+// Editor de una colección. box: dónde se pinta. hero: es la portada (orden + foto sin fondo).
+async function openCol(id, box, { hero = false } = {}) {
+  box.innerHTML = `<div class="inv-card"><span class="inv-spin"></span> Cargando…</div>`;
+  let c;
+  try { ({ collection: c } = await api("collection-get", { params: { id } })); }
+  catch (e) { box.innerHTML = errorCard(errText(e)); return; }
+  let order = c.products.map((p) => p.id), dirty = false;
+  const paint = () => {
+    const byId = new Map(c.products.map((p) => [p.id, p]));
+    const items = order.map((x) => byId.get(x)).filter(Boolean);
+    box.innerHTML = `<div class="${hero ? "" : "inv-card "}inv-coled">
+      <div class="inv-card__head"><h2>${hero ? "Portada del inicio" : `${c.handle === FLASH_HANDLE ? "🔥 " : ""}${esc(c.title)}`} <span class="inv-cart__count">· ${items.length} producto${items.length === 1 ? "" : "s"}</span></h2>
+        ${hero ? "" : `<button type="button" class="inv-link" data-close-col>Cerrar</button>`}</div>
+      ${hero ? `<p class="inv-muted">Estos productos salen junto a "CR Supplements" al abrir la página, en este orden. Lo ideal es subir a cada uno su foto sin fondo (PNG); si no tiene, se usa su foto normal. Los cambios se ven en la página en 1 a 2 minutos.</p>` : ""}
+      ${c.handle === FLASH_HANDLE ? `<p class="inv-muted">La página muestra 3 productos al día, tomados de los ${esc(CONFIG.flashSale?.pool ?? 12)} más vendidos de esta colección, con ${esc(CONFIG.flashSale?.percent ?? 15)}% de descuento.</p>` : ""}
+      ${!c.manual ? `<p class="inv-muted">Esta colección es automática: Shopify la llena solo según sus reglas (por ejemplo, por etiqueta). Aquí solo se puede ver.</p>` : ""}
+      <ul class="inv-list inv-colitems">${items.map((p, i) => `<li class="inv-colitem" data-pid="${esc(p.id)}">
+        ${hero ? `<span class="inv-colitem__ord"><button type="button" data-up="${i}" ${i ? "" : "disabled"} aria-label="Subir">▲</button><button type="button" data-down="${i}" ${i < items.length - 1 ? "" : "disabled"} aria-label="Bajar">▼</button></span>` : ""}
+        ${(hero && p.heroCut) || p.image ? `<img src="${esc(hero && p.heroCut ? p.heroCut : p.image)}" alt="" width="52" height="52" class="${hero && p.heroCut ? "is-cut" : ""}">` : `<span class="inv-cline__noimg"></span>`}
+        <span class="inv-cline__txt">${esc(p.title)}<small class="inv-muted">${esc(p.stock ?? "—")} en tienda${p.status !== "ACTIVE" ? ` · ${esc(STATUS[p.status] || p.status)}` : ""}${hero ? (p.heroCut ? " · con foto sin fondo" : " · sin foto sin fondo") : ""}</small></span>
+        ${hero ? `<label class="inv-btn inv-btn--ghost inv-btn--sm">${p.heroCut ? "Cambiar" : "Subir"} foto sin fondo<input type="file" accept="image/png,image/webp" data-cut="${esc(p.id)}" hidden></label>
+          ${p.heroCut ? `<button type="button" class="inv-link" data-uncut="${esc(p.id)}">Quitar foto</button>` : ""}` : ""}
+        ${c.manual ? `<button type="button" class="inv-cline__del" data-rm="${esc(p.id)}" aria-label="Quitar de la colección" title="Quitar">×</button>` : ""}
+      </li>`).join("") || `<li class="inv-muted">No tiene productos.</li>`}</ul>
+      ${hero && dirty ? `<button type="button" class="inv-btn inv-btn--primary" data-save-order>Guardar orden</button>` : ""}
+      ${c.manual ? `<div class="inv-coladd"><input class="inv-search" placeholder="Agregar producto: busca por nombre o escanea su código" data-add-q aria-label="Agregar producto"><ul class="inv-list" data-add-list></ul></div>` : ""}
+    </div>`;
+  };
+  paint();
+  box.onclick = async (e) => {
+    const t = e.target;
+    if (t.closest("[data-close-col]")) { box.innerHTML = ""; return; }
+    const up = t.closest("[data-up]"), down = t.closest("[data-down]");
+    if (up || down) { const i = Number((up || down).dataset[up ? "up" : "down"]), j = up ? i - 1 : i + 1; [order[i], order[j]] = [order[j], order[i]]; dirty = true; paint(); return; }
+    if (t.closest("[data-save-order]")) {
+      if (!(await ask("¿Guardar el orden de la portada?", "Así se verán los productos en el inicio de la página.", { ok: "Guardar orden" }))) return;
+      try { await api("collection-order", { method: "POST", body: { id: c.id, productIds: order } }); dirty = false; paint(); toast("Orden guardado", "ok"); } catch (err) { toast(errText(err), "bad"); }
+      return;
+    }
+    const rm = t.closest("[data-rm]");
+    if (rm) {
+      const p = c.products.find((x) => x.id === rm.dataset.rm);
+      if (!(await ask(`¿Quitar de ${hero ? "la portada" : c.title}?`, `${p?.title || "El producto"} deja de estar en ${hero ? "la portada" : "esta colección"}. El producto no se borra.`, { danger: true, ok: "Quitar" }))) return;
+      try { await api("collection-remove", { method: "POST", body: { id: c.id, productIds: [rm.dataset.rm] } }); c.products = c.products.filter((x) => x.id !== rm.dataset.rm); order = order.filter((x) => x !== rm.dataset.rm); paint(); toast("Quitado", "ok"); }
+      catch (err) { toast(errText(err), "bad"); }
+      return;
+    }
+    const un = t.closest("[data-uncut]");
+    if (un) {
+      if (!(await ask("¿Quitar la foto sin fondo?", "En la portada se usará la foto normal del producto.", { danger: true, ok: "Quitar foto" }))) return;
+      try { await api("hero-image", { method: "POST", body: { productId: un.dataset.uncut, resourceUrl: null } }); c.products.find((x) => x.id === un.dataset.uncut).heroCut = ""; paint(); toast("Foto quitada", "ok"); }
+      catch (err) { toast(errText(err), "bad"); }
+      return;
+    }
+    const add = t.closest("[data-add-pid]");
+    if (add) {
+      if (!(await ask(`¿Agregar a ${hero ? "la portada" : c.title}?`, add.dataset.title, { ok: "Agregar" }))) return;
+      try {
+        await api("collection-add", { method: "POST", body: { id: c.id, productIds: [add.dataset.addPid] } });
+        const r = await api("collection-get", { params: { id: c.id } }); c = r.collection; order = c.products.map((p) => p.id); dirty = false; paint(); toast("Agregado", "ok");
+      } catch (err) { toast(errText(err), "bad"); }
+    }
+  };
+  box.onchange = async (e) => {
+    const inp = e.target.closest("[data-cut]"); if (!inp || !inp.files[0]) return;
+    const p = c.products.find((x) => x.id === inp.dataset.cut);
+    if (!(await ask("¿Usar esta foto en la portada?", `${p.title}: debe ser PNG o WebP con fondo transparente.`, { ok: "Subir" }))) return;
+    toast("Subiendo foto…");
+    try {
+      const up = await api("upload", { method: "POST", body: await shrinkAlpha(inp.files[0]) });
+      await api("hero-image", { method: "POST", body: { productId: p.id, resourceUrl: up.resourceUrl } });
+      // Shopify tarda unos segundos en procesar la imagen: se muestra la local mientras.
+      p.heroCut = URL.createObjectURL(inp.files[0]); paint(); toast("Foto sin fondo guardada", "ok");
+    } catch (err) { toast(errText(err), "bad"); }
+  };
+  let addT;
+  box.oninput = (e) => {
+    const q = e.target.closest("[data-add-q]"); if (!q) return;
+    clearTimeout(addT);
+    addT = setTimeout(async () => {
+      const list = $("[data-add-list]", box), v = q.value.trim();
+      if (v.length < 2) { list.innerHTML = ""; return; }
+      try {
+        let products;
+        if (/^\d{6,}$/.test(v)) { const { matches } = await api("lookup", { params: { code: v } }); products = matches.map((m) => ({ id: m.productId, title: m.product, image: m.image, stock: m.available })); }
+        else ({ products } = await api("products-find", { params: { q: v } }));
+        const inside = new Set(c.products.map((p) => p.id));
+        list.innerHTML = products.slice(0, 10).map((p) => `<li class="inv-assign">${p.image ? `<img src="${esc(p.image)}" alt="" width="48" height="48">` : `<span class="inv-assign__noimg"></span>`}
+          <span class="inv-assign__txt">${esc(p.title)}<small class="inv-muted">${esc(p.stock ?? "—")} en tienda</small></span>
+          ${inside.has(p.id) ? `<span class="inv-muted">Ya está</span>` : `<button type="button" class="inv-btn inv-btn--sm inv-btn--primary" data-add-pid="${esc(p.id)}" data-title="${esc(p.title)}">Agregar</button>`}</li>`).join("") || `<li class="inv-muted">Sin resultados.</li>`;
+      } catch (err) { list.innerHTML = `<li class="inv-error">${esc(errText(err))}</li>`; }
+    }, 300);
+  };
+  box.onkeydown = (e) => { if (e.key === "Enter" && e.target.closest("[data-add-q]")) e.preventDefault(); };
+}
+
+async function loadHero() {
+  const card = $("#heroCard");
+  try {
+    const { id } = await api("hero-get");
+    if (id) return openCol(id, card, { hero: true });
+    card.innerHTML = `<h2>Portada del inicio</h2>
+      <p class="inv-muted">Hoy los productos junto a "CR Supplements" están fijos en el código. Actívala para cambiarlos desde aquí cuando quieras, sin subir cambios: se crea en Shopify la colección "Portada (inicio)", solo para la página, con los ${(CONFIG.hero || []).length} productos de ahora.</p>
+      <button type="button" class="inv-btn inv-btn--primary" id="heroOn">Activar portada editable</button>`;
+    $("#heroOn").addEventListener("click", async () => {
+      if (!(await ask("¿Activar la portada editable?", "Se crea la colección Portada (inicio) en Shopify con los productos actuales. La página no cambia hasta que la edites.", { ok: "Activar" }))) return;
+      try { await api("hero-create", { method: "POST", body: { handles: (CONFIG.hero || []).map((h) => h.handle) } }); toast("Portada lista", "ok"); loadHero(); }
+      catch (e) { toast(errText(e), "bad"); }
+    });
+  } catch (e) { card.innerHTML = errorCard(errText(e)); }
+}
+
+// Foto sin fondo: se reduce pero se conserva la transparencia (WebP, o PNG si el navegador no hace WebP).
+async function shrinkAlpha(file) {
+  const bmp = await createImageBitmap(file).catch(() => null);
+  if (!bmp) throw { error: "server", detail: `no se pudo leer ${file.name}` };
+  const s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  let blob = await new Promise((r) => c.toBlob(r, "image/webp", 0.9));
+  if (!blob || blob.type !== "image/webp") blob = await new Promise((r) => c.toBlob(r, "image/png"));
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  return { data: btoa(bin), mimeType: blob.type, filename: file.name };
+}
+
+// ======================================================================
+//  DESCUENTOS
+// ======================================================================
+let discs = null, discFilter = "ACTIVE", couponCol = "";
+const DSTATUS = { ACTIVE: "Activo", SCHEDULED: "Programado", EXPIRED: "Apagado / vencido" };
+async function loadDiscounts(force = false) {
+  if (discs && !force) return renderDiscounts();
+  $("#discList").innerHTML = `<p class="inv-muted"><span class="inv-spin"></span> Cargando descuentos…</p>`;
+  try { const r = await api("discounts-list"); discs = r; couponCol = r.couponCollection; renderDiscounts(); }
+  catch (e) { $("#discList").innerHTML = errorCard(errText(e)); }
+}
+$("#discFilter").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-f]"); if (!b) return;
+  discFilter = b.dataset.f;
+  $$("#discFilter [data-f]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  renderDiscounts();
+});
+const dValue = (d) => d.percent !== null ? `${d.percent}%` : d.amount !== null ? mxn(d.amount) : d.type === "shipping" ? "Envío gratis" : "—";
+const dApplies = (d) => d.type === "shipping" ? "Envío" : d.coupons ? "Toda la tienda menos Ventas relámpago" : d.items === "all" ? "Todo el pedido" : d.items === "collections" ? d.collections.map((c) => c.title).join(", ") : d.items === "products" ? "Productos elegidos" : "";
+const dDate = (iso) => iso ? new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" }) : "";
+function renderDiscounts() {
+  if (!discs) return;
+  const list = discs.discounts.filter((d) => !discFilter || d.status === discFilter);
+  $("#discList").innerHTML = (list.length ? list.map((d) => `<article class="inv-card inv-disc ${d.status !== "ACTIVE" ? "is-off" : ""}" data-did="${esc(d.id)}">
+      <div class="inv-disc__main">
+        <p class="inv-res__title">${esc(d.title)} ${d.locked === "flash" ? `<span class="inv-badge inv-badge--flash">🔥 Regla de la tienda</span>` : d.locked ? `<span class="inv-badge">Regla de la tienda</span>` : ""}</p>
+        <p class="inv-disc__meta"><b class="inv-disc__value">${esc(dValue(d))}</b>
+          ${d.code ? `<span class="inv-badge inv-badge--web">Código ${esc(d.codeText)}</span>` : `<span class="inv-badge">Automático</span>`}
+          <span class="inv-badge ${d.status === "ACTIVE" ? "inv-badge--ok" : ""}">${esc(DSTATUS[d.status] || d.status)}</span></p>
+        <p class="inv-muted">${esc(dApplies(d))}${d.minSubtotal ? ` · compra mínima ${mxn(d.minSubtotal)}` : ""}${d.minQty ? ` · mínimo ${d.minQty} piezas` : ""}
+          · usado ${esc(d.used)} ${d.used === 1 ? "vez" : "veces"}${d.usageLimit ? ` de ${d.usageLimit}` : ""}${d.endsAt ? ` · termina ${esc(dDate(d.endsAt))}` : ""}</p>
+        ${d.locked === "flash" ? `<p class="inv-muted">Su porcentaje también está en la página y en Spotter, por eso aquí solo se enciende o apaga. Para cambiar el %, pídemelo.</p>` : ""}
+      </div>
+      <div class="inv-disc__btns">
+        ${d.type === "basic" && !d.locked ? `<button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-dedit>Editar</button>` : ""}
+        <button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-dtoggle>${d.status === "EXPIRED" ? "Encender" : "Apagar"}</button>
+        ${!d.locked ? `<button type="button" class="inv-link inv-danger" data-ddel>Borrar</button>` : ""}
+      </div></article>`).join("") : `<p class="empty">No hay descuentos en esta vista.</p>`) +
+    (discs.personal ? `<p class="inv-muted">${discs.personal} códigos personales (bienvenida 10% y canjes de puntos) se crean solos para cada cliente y no se muestran aquí.</p>` : "");
+}
+$("#discList").addEventListener("click", async (e) => {
+  const card = e.target.closest("[data-did]"); if (!card) return;
+  const d = discs.discounts.find((x) => x.id === card.dataset.did);
+  if (e.target.closest("[data-dedit]")) return openDiscForm(d);
+  if (e.target.closest("[data-dtoggle]")) {
+    const on = d.status === "EXPIRED";
+    const extra = d.locked === "flash" ? (on ? " Los productos de Ventas relámpago vuelven a tener su descuento." : " Los productos de Ventas relámpago se cobrarán sin descuento, aunque la página siga mostrando la sección.") : "";
+    if (!(await ask(on ? `¿Encender "${d.title}"?` : `¿Apagar "${d.title}"?`, (on ? "Se podrá usar desde ahora." : "Deja de aplicarse desde ahora. Se puede volver a encender.") + extra, { ok: on ? "Encender" : "Apagar", danger: !on }))) return;
+    try { const r = await api("discount-toggle", { method: "POST", body: { id: d.id, active: on } }); Object.assign(d, r.discount); renderDiscounts(); toast(on ? "Encendido" : "Apagado", "ok"); }
+    catch (err) { toast(errText(err), "bad"); }
+  }
+  if (e.target.closest("[data-ddel]")) {
+    if (!(await ask(`¿Borrar "${d.title}"?`, "Se borra de Shopify y ya no se puede usar. No se puede deshacer; si solo quieres pausarlo, usa Apagar.", { danger: true, ok: "Borrar" }))) return;
+    try { await api("discount-delete", { method: "POST", body: { id: d.id } }); discs.discounts = discs.discounts.filter((x) => x !== d); renderDiscounts(); toast("Borrado", "ok"); }
+    catch (err) { toast(errText(err), "bad"); }
+  }
+});
+$("#discNew").addEventListener("click", () => openDiscForm(null));
+const toLocal = (iso) => { if (!iso) return ""; const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+function openDiscForm(d) {
+  const dlg = $("#discDialog"), edit = !!d;
+  const items = !d ? "coupons" : d.coupons ? "coupons" : d.items === "all" ? "all" : "collections";
+  const colIds = new Set((d?.collections || []).map((c) => c.id));
+  $("#discForm").innerHTML = `<form id="dForm" class="inv-dform" novalidate>
+    <button class="inv-dialog__x" type="button" data-close aria-label="Cerrar">×</button>
+    <h2>${edit ? "Editar descuento" : "Nuevo descuento"}</h2>
+    ${edit ? "" : `<div class="inv-kind" role="radiogroup">
+      <label class="inv-kind__opt"><input type="radio" name="kind" value="code" checked><span><b>Con código</b><small>El cliente escribe un cupón (ej. VERANO15).</small></span></label>
+      <label class="inv-kind__opt"><input type="radio" name="kind" value="automatic"><span><b>Automático</b><small>Se aplica solo en el carrito.</small></span></label></div>`}
+    <label class="inv-field" data-codebox ${d && !d.code ? "hidden" : ""}><span>Código *</span>
+      <span class="inv-inline"><input name="codeText" maxlength="60" value="${esc(d?.codeText || "")}" placeholder="VERANO15" autocapitalize="characters"><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-gen>Generar</button></span></label>
+    <label class="inv-field"><span>Nombre interno</span><input name="title" maxlength="255" value="${esc(d?.title || "")}" placeholder="Ej. Promo verano (si lo dejas vacío, se usa el código)"></label>
+    <div class="inv-row">
+      <label class="inv-field"><span>Tipo</span><select name="valueType"><option value="percent" ${d?.amount !== null && d ? "" : "selected"}>Porcentaje (%)</option><option value="amount" ${d && d.amount !== null ? "selected" : ""}>Monto fijo ($)</option></select></label>
+      <label class="inv-field"><span>Valor *</span><input name="value" inputmode="decimal" value="${esc(d ? (d.percent ?? d.amount ?? "") : "")}" placeholder="10"></label>
+    </div>
+    <h3>Aplica a</h3>
+    <div class="inv-kind inv-kind--col">
+      <label class="inv-kind__opt"><input type="radio" name="items" value="coupons" ${items === "coupons" ? "checked" : ""}><span><b>Toda la tienda menos Ventas relámpago</b><small>Recomendado: nunca se junta con el 15%.</small></span></label>
+      <label class="inv-kind__opt"><input type="radio" name="items" value="collections" ${items === "collections" ? "checked" : ""}><span><b>Solo algunas colecciones</b><small>Elige abajo.</small></span></label>
+      <label class="inv-kind__opt"><input type="radio" name="items" value="all" ${items === "all" ? "checked" : ""}><span><b>Todo el pedido</b><small>Incluye productos de Ventas relámpago: Shopify aplica el que ahorre más, no los dos.</small></span></label>
+    </div>
+    <div class="inv-cols" data-colsbox ${items === "collections" ? "" : "hidden"}>${collections.filter((c) => c.handle !== "portada").map((c) => `<label class="inv-col"><input type="checkbox" name="col" value="${esc(c.id)}" ${colIds.has(c.id) ? "checked" : ""}><span>${esc(c.title)}</span></label>`).join("")}</div>
+    <h3>Requisitos</h3>
+    <div class="inv-row">
+      <label class="inv-field"><span>Compra mínima ($)</span><input name="minSubtotal" inputmode="decimal" value="${esc(d?.minSubtotal ?? "")}" placeholder="Sin mínimo"></label>
+      <label class="inv-field"><span>o mínimo de piezas</span><input name="minQty" type="number" min="0" value="${esc(d?.minQty ?? "")}" placeholder="Sin mínimo"></label>
+    </div>
+    <div class="inv-row" data-codeonly ${d && !d.code ? "hidden" : ""}>
+      <label class="inv-field"><span>Límite de usos en total</span><input name="usageLimit" type="number" min="0" value="${esc(d?.usageLimit ?? "")}" placeholder="Sin límite"></label>
+      <label class="inv-switch inv-switch--pad"><input type="checkbox" name="oncePerCustomer" ${d?.oncePerCustomer ? "checked" : ""}><span>Una vez por cliente</span></label>
+    </div>
+    <div class="inv-row">
+      <label class="inv-field"><span>Empieza</span><input type="datetime-local" name="startsAt" value="${esc(toLocal(d?.startsAt) || toLocal(new Date().toISOString()))}"></label>
+      <label class="inv-field"><span>Termina <small>(vacío = sin fecha)</small></span><input type="datetime-local" name="endsAt" value="${esc(toLocal(d?.endsAt))}"></label>
+    </div>
+    <label class="inv-switch"><input type="checkbox" name="withShipping" ${d?.combinesWith ? (d.combinesWith.shippingDiscounts ? "checked" : "") : "checked"}><span>Se puede juntar con el envío gratis</span></label>
+    <p class="inv-muted">No se junta con otros cupones ni con la bienvenida del 10%.</p>
+    <p class="inv-error" data-derr role="alert"></p>
+    <button class="inv-btn inv-btn--primary inv-btn--block" type="submit">${edit ? "Guardar cambios" : "Crear descuento"}</button>
+  </form>`;
+  const f = $("#dForm");
+  f.addEventListener("change", (e) => {
+    if (e.target.name === "items") $("[data-colsbox]", f).hidden = e.target.value !== "collections";
+    if (e.target.name === "kind") { const code = e.target.value === "code"; $("[data-codebox]", f).hidden = !code; $("[data-codeonly]", f).hidden = !code; }
+  });
+  f.addEventListener("click", (e) => {
+    if (e.target.closest("[data-close]")) dlg.close();
+    if (e.target.closest("[data-gen]")) f.codeText.value = "CR" + Math.random().toString(36).slice(2, 8).toUpperCase();
+  });
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = $("[data-derr]", f); err.textContent = "";
+    const kind = edit ? (d.code ? "code" : "automatic") : f.kind.value;
+    const body = {
+      id: d?.id, kind, title: f.title.value, codeText: f.codeText.value, valueType: f.valueType.value, value: f.value.value,
+      items: f.items.value, collectionIds: $$('input[name="col"]:checked', f).map((i) => i.value),
+      minSubtotal: f.minSubtotal.value, minQty: f.minQty.value, usageLimit: f.usageLimit.value, oncePerCustomer: f.oncePerCustomer.checked,
+      startsAt: f.startsAt.value, endsAt: f.endsAt.value, withShipping: f.withShipping.checked,
+    };
+    if (kind === "code" && !/^[A-Za-z0-9_-]{3,60}$/.test(body.codeText.trim())) { err.textContent = "El código debe tener de 3 a 60 letras o números, sin espacios."; return; }
+    if (!(num(body.value) > 0) || (body.valueType === "percent" && num(body.value) > 100)) { err.textContent = "Revisa el valor del descuento."; return; }
+    if (body.items === "collections" && !body.collectionIds.length) { err.textContent = "Elige al menos una colección."; return; }
+    const val = body.valueType === "percent" ? `${num(body.value)}%` : mxn(num(body.value));
+    dlg.close();
+    if (!(await ask(edit ? "¿Guardar cambios del descuento?" : "¿Crear este descuento?", `${kind === "code" ? `Código ${body.codeText.toUpperCase()}` : "Automático"} · ${val} · ${({ coupons: "toda la tienda menos Ventas relámpago", collections: "colecciones elegidas", all: "todo el pedido" })[body.items]}.`, { ok: edit ? "Guardar" : "Crear" }))) { dlg.showModal(); return; }
+    try {
+      const r = await api("discount-save", { method: "POST", body });
+      if (edit) Object.assign(d, r.discount); else discs.discounts.unshift(r.discount);
+      renderDiscounts(); toast(edit ? "Descuento guardado" : "Descuento creado", "ok");
+    } catch (e2) { dlg.showModal(); err.textContent = e2.error === "code-used" ? "Ese código ya existe en otro descuento." : errText(e2); }
+  });
+  dlg.showModal();
+}
+$("#discDialog").addEventListener("click", (e) => { if (e.target === $("#discDialog")) $("#discDialog").close(); });
+
 async function start() {
   $("#login").hidden = true; $("#app").hidden = false;
-  setMode(mode); renderHistory();
+  setMode(mode); renderHistory(); renderVendors();
   handleMlBack();
   try {
     const r = await api("init");
     collections = r.collections;
     renderCollections();
+    api("vendors").then((v) => { shopVendors = v.vendors || []; renderVendors(); }).catch(() => {});
   } catch (e) {
     $("#collections").innerHTML = `<p class="inv-error">${esc(errText(e))}</p>`;
     if (e.error === "scope") result.innerHTML = errorCard(errText(e));

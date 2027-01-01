@@ -118,7 +118,11 @@ export async function init() {
     btn.textContent = v.availableForSale ? t("product.add") : t("product.soldOut");
     btn.onclick = async () => {
       btn.disabled = true;
-      try { await addItem(v.id); openCart(); } catch (e) { alert(e.message || t("error.generic")); }
+      try { await addItem(v.id); openCart(); }
+      catch (e) {
+        alert(e.message || t("error.generic"));
+        if (e.soldOut) { v.availableForSale = false; paint(); return; } // se agotó mientras veía la página
+      }
       btn.disabled = false;
     };
   }

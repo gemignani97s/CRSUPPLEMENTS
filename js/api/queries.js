@@ -39,6 +39,12 @@ query($q:String!,$first:Int!) ${CTX} {
   products(query:$q, first:$first, sortKey:BEST_SELLING) { nodes { ...Card
     media(first:10) { nodes { mediaContentType ... on Model3d { sources { url format mimeType } } } } } } }`;
 
+// Portada (inicio): productos de la colección manual "portada" en su orden, con su foto sin fondo (metacampo cr.hero_image).
+export const HERO = `${CARD}
+query($handle:String!) ${CTX} {
+  collection(handle:$handle) { products(first:10, sortKey:COLLECTION_DEFAULT) { nodes { ...Card
+    heroCut: metafield(namespace:"cr", key:"hero_image") { reference { ... on MediaImage { image { url(transform:{maxWidth:900}) } } } } } } } }`;
+
 export const COLLECTIONS = `query($first:Int!) ${CTX} {
   collections(first:$first) { nodes { id handle title image { url(transform:{maxWidth:600}) } } } }`;
 
@@ -63,24 +69,24 @@ const CART = `fragment CartF on Cart {
   cost { subtotalAmount { amount currencyCode } }
   discountCodes { code applicable }
   lines(first:100) { nodes { id quantity cost { totalAmount { amount currencyCode } subtotalAmount { amount } } merchandise { ... on ProductVariant {
-    id title price { amount currencyCode }
+    id title availableForSale quantityAvailable price { amount currencyCode }
     image { url(transform:{maxWidth:160}) }
     product { title handle } } } } } }`;
 
 export const CART_GET = `${CART} query($id:ID!) ${CTX} { cart(id:$id) { ...CartF } }`;
 export const CART_CREATE = `${CART} mutation($lines:[CartLineInput!]) ${CTX} {
   cartCreate(input:{lines:$lines, buyerIdentity:{countryCode:${country}}}) {
-    cart { ...CartF } userErrors { message } } }`;
+    cart { ...CartF } userErrors { message } warnings { code target } } }`;
 export const CART_ADD = `${CART} mutation($cartId:ID!,$lines:[CartLineInput!]!) {
-  cartLinesAdd(cartId:$cartId, lines:$lines) { cart { ...CartF } userErrors { message } } }`;
+  cartLinesAdd(cartId:$cartId, lines:$lines) { cart { ...CartF } userErrors { message } warnings { code target } } }`;
 export const CART_UPDATE = `${CART} mutation($cartId:ID!,$lines:[CartLineUpdateInput!]!) {
-  cartLinesUpdate(cartId:$cartId, lines:$lines) { cart { ...CartF } userErrors { message } } }`;
+  cartLinesUpdate(cartId:$cartId, lines:$lines) { cart { ...CartF } userErrors { message } warnings { code target } } }`;
 export const CART_BUYER = `${CART} mutation($cartId:ID!,$countryCode:CountryCode!) {
   cartBuyerIdentityUpdate(cartId:$cartId, buyerIdentity:{countryCode:$countryCode}) {
-    cart { ...CartF } userErrors { message } } }`;
+    cart { ...CartF } userErrors { message } warnings { code target } } }`;
 export const CART_BUYER_CUSTOMER = `${CART} mutation($cartId:ID!,$countryCode:CountryCode!,$token:String!) {
-  cartBuyerIdentityUpdate(cartId:$cartId, buyerIdentity:{countryCode:$countryCode, customerAccessToken:$token}) { cart { ...CartF } userErrors { message } } }`;
+  cartBuyerIdentityUpdate(cartId:$cartId, buyerIdentity:{countryCode:$countryCode, customerAccessToken:$token}) { cart { ...CartF } userErrors { message } warnings { code target } } }`;
 export const CART_DISCOUNTS = `${CART} mutation($cartId:ID!,$codes:[String!]!) {
-  cartDiscountCodesUpdate(cartId:$cartId, discountCodes:$codes) { cart { ...CartF } userErrors { message } } }`;
+  cartDiscountCodesUpdate(cartId:$cartId, discountCodes:$codes) { cart { ...CartF } userErrors { message } warnings { code target } } }`;
 export const CART_REMOVE = `${CART} mutation($cartId:ID!,$lineIds:[ID!]!) {
-  cartLinesRemove(cartId:$cartId, lineIds:$lineIds) { cart { ...CartF } userErrors { message } } }`;
+  cartLinesRemove(cartId:$cartId, lineIds:$lineIds) { cart { ...CartF } userErrors { message } warnings { code target } } }`;

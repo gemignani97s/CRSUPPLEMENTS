@@ -4,12 +4,16 @@
 //   read_publications, write_publications, write_files
 // Opcional: SHOPIFY_LOCATION_ID (gid://shopify/Location/...) si algún día hay más de una sucursal.
 // Pedidos de salida (acciones orders-*): ver netlify/lib/orders.mjs.
+// Editar productos, colecciones y portada (product-*, collection-*, hero-*): netlify/lib/admin-edit.mjs.
+// Descuentos (discount*-*): netlify/lib/admin-discounts.mjs.
 // Mercado Libre (acciones ml-*): ver netlify/lib/mercadolibre.mjs. Cada movimiento del escáner también se manda a Mercado Libre.
 import { json, adminQuery } from "../lib/shopify.mjs";
 import { validToken, sameOrigin } from "../lib/admin-auth.mjs";
 import { Fail, userErrors, location, adjustStock } from "../lib/inventory.mjs";
 import * as ML from "../lib/mercadolibre.mjs";
 import * as Orders from "../lib/orders.mjs";
+import { editActions } from "../lib/admin-edit.mjs";
+import { discountActions } from "../lib/admin-discounts.mjs";
 
 const IMG = `preview { image { url(transform: { maxWidth: 240 }) } }`;
 const q = (s) => String(s).replace(/["\\]/g, "").trim();
@@ -124,7 +128,16 @@ const actions = {
     const options = (Array.isArray(body.options) ? body.options : []).slice(0, 3)
       .map((o) => ({ name: String(o.name || "").trim().slice(0, 40), values: [...new Set((o.values || []).map((v) => String(v).trim().slice(0, 60)).filter(Boolean))] }))
       .filter((o) => o.name && o.values.length);
+    // Antes de crear: ¿ya hay un producto con el mismo nombre? (se puede crear igual con force).
+    if (!body.force) {
+      const { products } = await adminQuery(`query D($q: String!) { products(first: 5, query: $q) { nodes { id title handle } } }`, { q: `title:"${q(title)}"` });
+      const same = products.nodes.find((p) => p.title.trim().toLowerCase() === title.toLowerCase());
+      if (same) throw new Fail(409, { error: "title-used", detail: same.title, id: same.id });
+    }
     const rows = (Array.isArray(body.variants) ? body.variants : []).slice(0, 100);
+    // Peso (kg, para tarifas de envío) y costo por pieza: iguales para todas las variantes.
+    const weight = Math.min(500, Number(money(body.weight)) || 0);
+    const cost = body.cost !== undefined && String(body.cost).trim() !== "" ? money(body.cost) : null;
     if (!rows.length) throw new Fail(400, { error: "variants" });
     const l = await location();
 
@@ -138,7 +151,8 @@ const actions = {
       if (optionValues.some((ov) => !ov.name)) throw new Fail(400, { error: "options", row: i });
       const out = {
         optionValues, price,
-        inventoryItem: { tracked: true, ...(v.sku ? { sku: String(v.sku).trim().slice(0, 64) } : {}) },
+        inventoryItem: { tracked: true, ...(v.sku ? { sku: String(v.sku).trim().slice(0, 64) } : {}),
+          ...(weight ? { measurement: { weight: { value: weight, unit: "KILOGRAMS" } } } : {}), ...(cost !== null ? { cost } : {}) },
         inventoryQuantities: [{ locationId: l.id, name: "available", quantity: Math.max(0, Math.min(99999, Math.trunc(Number(v.quantity) || 0))) }],
       };
       if (compare && Number(compare) > Number(price)) out.compareAtPrice = compare;
@@ -246,6 +260,16 @@ const actions = {
   },
 };
 
+Object.assign(actions, editActions({ findByCode, money, toHtml }), discountActions, {
+  // Marcas que ya existen en Shopify (para no crear "GYMSHARK" si ya está "Gymshark").
+  async vendors() {
+    try {
+      const { shop } = await adminQuery(`{ shop { productVendors(first: 250) { edges { node } } } }`);
+      return { vendors: shop.productVendors.edges.map((e) => e.node) };
+    } catch (e) { console.warn("vendors", e.message); return { vendors: [] }; }
+  },
+});
+
 // Tras restar o regresar piezas de un pedido, Mercado Libre copia las cantidades nuevas (si está conectado).
 async function mlAfter(after) {
   if (!ML.mlReady()) return;
@@ -259,7 +283,9 @@ Object.assign(actions, {
   async "orders-retry"(body) { return { order: await Orders.retryStock(String(body.id || ""), String(body.month || ""), { onStock: mlAfter }) }; },
 });
 
-const POSTS = new Set(["adjust", "barcode", "upload", "product", "ml-connect", "ml-disconnect", "ml-sync", "ml-link", "orders-create", "orders-cancel", "orders-retry"]);
+const POSTS = new Set(["adjust", "barcode", "upload", "product", "ml-connect", "ml-disconnect", "ml-sync", "ml-link", "orders-create", "orders-cancel", "orders-retry",
+  "product-save", "product-delete", "collection-add", "collection-remove", "collection-order", "collection-create", "hero-create", "hero-image",
+  "discount-save", "discount-toggle", "discount-delete"]);
 
 export default async (req, context) => {
   if (!sameOrigin(req)) return json(403, { error: "origin" });

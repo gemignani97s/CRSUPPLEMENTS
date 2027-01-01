@@ -19,12 +19,13 @@ export { flashOff, flashPrice }; // para el chat y otras partes: flashOff(handle
 const FS = CONFIG.flashSale || {};
 
 // Todos los productos de la colección (para mostrar el 15% en tarjetas, ficha y chat en toda la tienda).
-const HANDLES = `query($h:String!){ collection(handle:$h){ products(first:250){ nodes{ handle } } } }`;
+// off = el 15% está apagado en Shopify (lo marca inventario.html): entonces no se anuncia nada.
+const HANDLES = `query($h:String!){ collection(handle:$h){ off: metafield(namespace:"cr", key:"flash_off"){ value } products(first:250){ nodes{ handle } } } }`;
 let handlesP = null;
 export function loadFlashHandles() {
   if (!FS.collection) return Promise.resolve(new Set());
   return handlesP ||= swr("flashHandles:" + FS.collection,
-    async () => ((await shopify(HANDLES, { h: FS.collection })).collection?.products.nodes || []).map((n) => n.handle),
+    async () => { const c = (await shopify(HANDLES, { h: FS.collection })).collection; return c && c.off?.value !== "true" ? c.products.nodes.map((n) => n.handle) : []; },
     { fresh: 60 * 1000, max: 0 })
     .then((list) => { const s = new Set(list); setFlashHandles(s); return s; })
     .catch(() => new Set());
@@ -36,10 +37,10 @@ export function getFlashSale() {
   if (!FS.collection) return Promise.resolve({ items: [] });
   // Espera también la lista completa, así flashOff() ya responde bien después de await getFlashSale().
   return dataP ||= Promise.all([getProducts({ collection: FS.collection, sortKey: "BEST_SELLING", cache: { fresh: 60 * 1000, max: 0 } }), loadFlashHandles()])
-    .then(([r]) => ({
+    .then(([r, on]) => ({
       title: r.title || "",
       description: r.description || "",
-      items: todays((r.nodes || []).filter((p) => p.featuredImage && p.availableForSale)),
+      items: on.size ? todays((r.nodes || []).filter((p) => p.featuredImage && p.availableForSale && on.has(p.handle))) : [],
     }))
     .then((d) => ({ ...d, endsAt: endDate(d.description), rotates: nextMidnight() }))
     .catch(() => ({ items: [] }));

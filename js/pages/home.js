@@ -1,6 +1,6 @@
 import { $, $$, esc, money, sized as big } from "../utils/format.js";
 import { t } from "../utils/i18n.js";
-import { getCollections, getBestSellers, getProducts } from "../services/products.js";
+import { getCollections, getBestSellers, getProducts, getHeroProducts } from "../services/products.js";
 import { mountStudio } from "../ui/studio.js";
 import { CONFIG } from "../config.js";
 import { getCatalogIndex, getBrandList, brandOf } from "../services/brands.js";
@@ -25,6 +25,7 @@ export async function init() {
 
   // Todo se pide a la vez (antes iba uno tras otro).
   const allP = getCatalogIndex();
+  const heroP = CONFIG.heroCollection ? getHeroProducts(CONFIG.heroCollection).catch(() => []) : Promise.resolve([]);
   const pickedP = CONFIG.newArrivalsCollection
     ? getProducts({ collection: CONFIG.newArrivalsCollection }).then((r) => r.nodes || []).catch(() => [])
     : Promise.resolve([]);
@@ -52,10 +53,14 @@ export async function init() {
   const newest = () => fresh([...all].sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")));
   if (!tabsOk && !picked.length) $("#featured").innerHTML = newest().slice(0, 12).map(productCard).join("");
 
-  // ---------- Hero: Best Sellers con foto sin fondo (CONFIG.hero) ----------
-  const best = (CONFIG.hero || []).map((h) => {
+  // ---------- Hero: colección "portada" (inventario.html) o, si está vacía, CONFIG.hero ----------
+  // Foto: la sin fondo subida en el panel; si no, la sin fondo local de CONFIG.hero; si no, la foto normal del producto.
+  const localCut = new Map((CONFIG.hero || []).map((h) => [h.handle, h.img]));
+  let best = (await heroP).filter((p) => p.availableForSale && p.featuredImage)
+    .map((p) => ({ ...p, cut: p.heroCut?.reference?.image?.url || localCut.get(p.handle) || "", best: true }));
+  if (!best.length) best = (CONFIG.hero || []).map((h) => {
     const p = all.find((x) => x.handle === h.handle);
-    return p && p.availableForSale ? { ...p, cut: h.img } : null;
+    return p && p.availableForSale ? { ...p, cut: h.img, best: true } : null;
   }).filter(Boolean);
   hero(best.length ? best : (picked.length ? picked : newest()).slice(0, 5));
 
@@ -134,7 +139,7 @@ function hero(items) {
     });
     $$("button", dots).forEach((b, j) => b.setAttribute("aria-current", String(j === cur)));
     const p = items[cur], b = brandOf(p);
-    cap.innerHTML = `<span class="hero__badge">${esc(t(p.cut ? "home.hero.bestTag" : "home.hero.newTag"))}</span>
+    cap.innerHTML = `<span class="hero__badge">${esc(t(p.cut || p.best ? "home.hero.bestTag" : "home.hero.newTag"))}</span>
       ${b ? `<span class="hero__brand">${esc(b)}</span>` : ""}
       <a class="hero__name" href="${href(p)}">${esc(p.title)}</a>
       <span class="hero__row"><strong>${priceOf(p)}</strong>

@@ -38,7 +38,9 @@
       <nav class="inv-tabs" role="tablist">
         <button class="inv-tab" role="tab" data-tab="scan" aria-selected="true">Escanear</button>
         <button class="inv-tab" role="tab" data-tab="orders" aria-selected="false">Pedidos</button>
-        <button class="inv-tab" role="tab" data-tab="new" aria-selected="false">Producto nuevo</button>
+        <button class="inv-tab" role="tab" data-tab="new" aria-selected="false">Productos</button>
+        <button class="inv-tab" role="tab" data-tab="cols" aria-selected="false">Colecciones</button>
+        <button class="inv-tab" role="tab" data-tab="disc" aria-selected="false">Descuentos</button>
         <button class="inv-tab" role="tab" data-tab="ml" aria-selected="false">Mercado Libre</button>
       </nav>
       <button class="inv-btn inv-btn--ghost inv-btn--sm" id="logout" type="button">Salir</button>
@@ -71,6 +73,17 @@
         <button class="inv-btn inv-btn--primary" type="submit">Aplicar</button>
       </form>
       <p class="inv-hint" id="scanHint">El lector escribe el código y da Enter solo. Toca aquí para escribirlo a mano.</p>
+      <button class="inv-link" id="batchOpen" type="button" hidden>+ Escribir varios códigos a la vez</button>
+      <section class="inv-card inv-batch" id="batch" hidden>
+        <div class="inv-card__head"><h2>Entrada de varios productos</h2><button class="inv-link" id="batchClose" type="button">Cerrar</button></div>
+        <p class="inv-muted">Un código por renglón. Para varias piezas escribe la cantidad después: <b>7501234567890 x6</b> o <b>7501234567890 6</b>. Si repites un código se suman.</p>
+        <textarea id="batchText" rows="6" placeholder="7501234567890 x6&#10;0748927052855 12&#10;7501234567890"></textarea>
+        <ul class="inv-list" id="batchList"></ul>
+        <div class="inv-unknown__actions">
+          <button class="inv-btn inv-btn--ghost" id="batchCheck" type="button">Revisar códigos</button>
+          <button class="inv-btn inv-btn--primary" id="batchApply" type="button" disabled>Sumar todo</button>
+        </div>
+      </section>
 
       <div id="scanResult" aria-live="polite"></div>
 
@@ -114,18 +127,30 @@
 
     <!-- ============ Producto nuevo ============ -->
     <main class="inv-main" id="tab-new" hidden>
+      <div class="inv-seg" role="tablist" aria-label="Productos">
+        <button type="button" data-seg="create" aria-pressed="true">Nuevo producto</button>
+        <button type="button" data-seg="edit" aria-pressed="false">Editar producto</button>
+      </div>
+      <div id="createBox">
       <form id="newForm" class="inv-new" autocomplete="off" novalidate>
         <section class="inv-card">
           <h2>Datos del producto</h2>
           <label class="inv-field" id="singleBarcode"><span>Código de barras</span>
             <input name="barcode" placeholder="Escanéalo aquí" inputmode="none" data-scan></label>
+          <div class="inv-dup" id="dupCode" hidden></div>
           <label class="inv-field"><span>Nombre *</span><input name="title" required maxlength="255" placeholder="Ej. Creatina Monohidratada 300 g"></label>
-          <label class="inv-field"><span>Marca</span><input name="vendor" list="brandList" maxlength="120" placeholder="Ej. Dymatize, Gymshark"></label>
-          <datalist id="brandList"></datalist>
+          <div class="inv-dup" id="dupTitle" hidden></div>
+          <label class="inv-field"><span>Marca</span>
+            <select name="vendorPick" id="vendorPick"><option value="">Sin marca / la tomo del nombre</option></select></label>
+          <label class="inv-field" id="vendorNewBox" hidden><span>Nombre de la marca nueva</span><input name="vendorNew" maxlength="120" placeholder="Escríbela una sola vez, tal como debe verse"></label>
           <label class="inv-field"><span>Descripción</span><textarea name="description" rows="4" placeholder="Beneficios, modo de uso, materiales…"></textarea></label>
           <div class="inv-row">
             <label class="inv-field"><span>Precio *</span><input name="price" inputmode="decimal" placeholder="$0.00" required></label>
             <label class="inv-field"><span>Precio antes <small>(opcional, sale tachado)</small></span><input name="compareAtPrice" inputmode="decimal" placeholder="$0.00"></label>
+          </div>
+          <div class="inv-row">
+            <label class="inv-field"><span>Peso con empaque (kg) <small>(para calcular el envío)</small></span><input name="weight" inputmode="decimal" placeholder="Ej. 1.2"></label>
+            <label class="inv-field"><span>Costo por pieza <small>(opcional, solo lo ves tú)</small></span><input name="cost" inputmode="decimal" placeholder="$0.00"></label>
           </div>
           <label class="inv-field" id="singleQty"><span>Piezas que entran hoy</span><input name="quantity" type="number" min="0" value="1" inputmode="numeric"></label>
         </section>
@@ -163,6 +188,7 @@
           <div class="inv-chips" id="tagChips"></div>
           <label class="inv-field"><span>Otras etiquetas <small>(separadas por coma)</small></span><input name="tags" placeholder="Ej. Vegana, Sin azúcar"></label>
           <h3>Colecciones</h3>
+          <div class="inv-chips inv-keycols" id="keyCols"></div>
           <input class="inv-search" id="colSearch" placeholder="Buscar colección" aria-label="Buscar colección">
           <div class="inv-cols" id="collections"><p class="inv-muted">Cargando…</p></div>
         </section>
@@ -175,6 +201,16 @@
         </section>
       </form>
       <div id="newDone" hidden></div>
+      </div>
+
+      <!-- Editar producto -->
+      <div id="editBox" hidden>
+        <section class="inv-card">
+          <input class="inv-search" id="editQ" type="search" placeholder="Busca el producto por nombre (o escanea su código)" aria-label="Buscar producto">
+          <ul class="inv-list inv-plist" id="editList"></ul>
+        </section>
+        <div id="editor"></div>
+      </div>
     </main>
 
     <!-- ============ Pedidos ============ -->
@@ -204,6 +240,32 @@
       <div id="oList"></div>
     </main>
 
+    <!-- ============ Colecciones ============ -->
+    <main class="inv-main" id="tab-cols" hidden>
+      <section class="inv-card inv-hero-card" id="heroCard"><p class="inv-muted">Cargando portada…</p></section>
+      <section class="inv-card">
+        <div class="inv-card__head"><h2>Colecciones</h2><button class="inv-btn inv-btn--ghost inv-btn--sm" id="colNew" type="button">+ Nueva colección</button></div>
+        <input class="inv-search" id="colQ" type="search" placeholder="Buscar colección" aria-label="Buscar colección">
+        <div class="inv-chips" id="colList"></div>
+      </section>
+      <div id="colEditor"></div>
+    </main>
+
+    <!-- ============ Descuentos ============ -->
+    <main class="inv-main" id="tab-disc" hidden>
+      <section class="inv-card">
+        <div class="inv-card__head"><h2>Descuentos</h2><button class="inv-btn inv-btn--primary inv-btn--sm" id="discNew" type="button">+ Nuevo descuento</button></div>
+        <p class="inv-muted">Reglas fijas de la tienda: el 15% de Ventas relámpago no se junta con el 10% de bienvenida ni con cupones. Los cupones nuevos, por defecto, aplican a toda la tienda menos Ventas relámpago.</p>
+        <div class="inv-chips" id="discFilter">
+          <button type="button" class="inv-chip" data-f="ACTIVE" aria-pressed="true">Activos</button>
+          <button type="button" class="inv-chip" data-f="SCHEDULED" aria-pressed="false">Programados</button>
+          <button type="button" class="inv-chip" data-f="EXPIRED" aria-pressed="false">Apagados / vencidos</button>
+          <button type="button" class="inv-chip" data-f="" aria-pressed="false">Todos</button>
+        </div>
+      </section>
+      <div id="discList"><p class="inv-muted">Cargando…</p></div>
+    </main>
+
     <!-- ============ Mercado Libre ============ -->
     <main class="inv-main" id="tab-ml" hidden>
       <section class="inv-card" id="mlAccount"><p class="inv-muted">Cargando…</p></section>
@@ -217,5 +279,20 @@
     <div id="orderDetail"></div>
   </dialog>
   <div id="printArea" aria-hidden="true"></div>
+
+  <!-- Confirmar / cancelar para cambios en Shopify (no se usa al escanear) -->
+  <dialog class="inv-dialog inv-ask" id="askDialog">
+    <form method="dialog">
+      <p class="inv-ask__title" id="askTitle"></p>
+      <p class="inv-muted" id="askText"></p>
+      <label class="inv-field" id="askInputBox" hidden><span id="askInputLabel"></span><input id="askInput" maxlength="200"></label>
+      <div class="inv-ask__btns">
+        <button class="inv-btn inv-btn--ghost" value="cancel" type="submit">Cancelar</button>
+        <button class="inv-btn inv-btn--primary" value="ok" type="submit" id="askOk">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="inv-dialog" id="discDialog" aria-label="Descuento"><div id="discForm"></div></dialog>
 </body>
 </html>

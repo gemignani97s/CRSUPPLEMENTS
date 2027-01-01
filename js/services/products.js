@@ -50,6 +50,10 @@ export const getProduct = (handle) =>
 export const getBestSellers = (q = "", first = 3) =>
   cached("bs:" + q + first, () => swr("bs:" + q + first, async () => (await shopify(Q.BEST_SELLERS, { q, first })).products.nodes));
 
+// Portada del inicio (se edita desde inventario.html). Cambios visibles en ~1 minuto. Vacío = usa CONFIG.hero.
+export const getHeroProducts = (handle) =>
+  cached("hero:" + handle, () => swr("hero:" + handle, async () => (await shopify(Q.HERO, { handle })).collection?.products.nodes || [], { fresh: 60 * 1000 }));
+
 export const getCollections = (first = 12) =>
   cached("c:" + first, () => swr("c:" + first, async () => (await shopify(Q.COLLECTIONS, { first })).collections.nodes));
 

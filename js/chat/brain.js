@@ -333,7 +333,7 @@ export function createBrain({ S, say }) {
     faqs: () => say({ t: tx("faqQ"), o: [["fShip", "ship"], ["fPay", "pay"], ["fTrack", "track"], ["fDisc", "disc"], ["fOrig", "orig"], ["fLoc", "loc"], ["fRet", "ret"], ["fHuman", "human"]].map(([l, k]) => o(l, ["faq", k])) }),
     keep: () => { X().rounds = 1; return ACT.menu(); },
     cart: async () => { if (!getCurrentCart()?.lines.nodes.length) return close(); await say({ t: tx("opened"), o: [o("pay", ["pay"]), o("keep", ["keep"])] }); openCart(); return "cart"; },
-    pay: async () => { if (!getCurrentCart()?.lines.nodes.length) return close(); await say({ t: tx("going"), o: [o("view", ["cart"]), o("keep", ["keep"])] }); await goToCheckout(); },
+    pay: async () => { if (!getCurrentCart()?.lines.nodes.length) return close(); await say({ t: tx("going"), o: [o("view", ["cart"]), o("keep", ["keep"])] }); if (await goToCheckout() === false) { openCart(); return "cart"; } },
     signin: () => signIn(location.pathname + location.search),
     catalog: () => { location.href = "/catalogo.html"; },
     start: () => hello(),
