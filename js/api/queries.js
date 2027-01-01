@@ -43,7 +43,7 @@ query($q:String!,$first:Int!) ${CTX} {
 export const HERO = `${CARD}
 query($handle:String!) ${CTX} {
   collection(handle:$handle) { products(first:10, sortKey:COLLECTION_DEFAULT) { nodes { ...Card
-    heroCut: metafield(namespace:"cr", key:"hero_image") { reference { ... on MediaImage { image { url(transform:{maxWidth:900}) } } } } } } } }`;
+    heroCut: metafield(namespace:"crweb", key:"hero_image") { reference { ... on MediaImage { image { url(transform:{maxWidth:900}) } } } } } } } }`;
 
 export const COLLECTIONS = `query($first:Int!) ${CTX} {
   collections(first:$first) { nodes { id handle title image { url(transform:{maxWidth:600}) } } } }`;

@@ -5,7 +5,7 @@ import { adminQuery } from "./shopify.mjs";
 import { Fail, userErrors, location } from "./inventory.mjs";
 
 export const HERO_HANDLE = "portada";
-const HERO_NS = "cr", HERO_KEY = "hero_image";
+const HERO_NS = "crweb", HERO_KEY = "hero_image";
 const IMG = `preview { image { url(transform: { maxWidth: 400 }) } }`;
 const gid = (type, v) => String(v || "").startsWith(`gid://shopify/${type}/`) ? String(v) : null;
 const ids = (type, list) => (Array.isArray(list) ? list : []).map((v) => gid(type, v)).filter(Boolean).slice(0, 250);
@@ -246,6 +246,10 @@ export function editActions({ findByCode, money, toHtml }) {
 
     async "hero-create"(body) {
       await ensureHeroDefinition();
+      // Si ya existe (un intento anterior), se usa esa en vez de crear otra.
+      const { collections: had } = await adminQuery(`{ collections(first: 5, query: "handle:${HERO_HANDLE}") { nodes { id handle } } }`);
+      const old = had.nodes.find((x) => x.handle === HERO_HANDLE);
+      if (old) return { id: old.id, warnings: [] };
       const handles = (body.handles || []).map((h) => text(h, 200)).filter(Boolean).slice(0, 10);
       let productIds = [];
       if (handles.length) {

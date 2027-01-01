@@ -20,7 +20,7 @@ const FS = CONFIG.flashSale || {};
 
 // Todos los productos de la colección (para mostrar el 15% en tarjetas, ficha y chat en toda la tienda).
 // off = el 15% está apagado en Shopify (lo marca inventario.html): entonces no se anuncia nada.
-const HANDLES = `query($h:String!){ collection(handle:$h){ off: metafield(namespace:"cr", key:"flash_off"){ value } products(first:250){ nodes{ handle } } } }`;
+const HANDLES = `query($h:String!){ collection(handle:$h){ off: metafield(namespace:"crweb", key:"flash_off"){ value } products(first:250){ nodes{ handle } } } }`;
 let handlesP = null;
 export function loadFlashHandles() {
   if (!FS.collection) return Promise.resolve(new Set());

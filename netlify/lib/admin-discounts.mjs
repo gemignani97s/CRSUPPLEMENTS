@@ -21,7 +21,7 @@ let flashDef = false;
 async function setFlashOff(off) {
   if (!flashDef) {
     const d = await adminQuery(`mutation D($d: MetafieldDefinitionInput!) { metafieldDefinitionCreate(definition: $d) { createdDefinition { id } userErrors { code message } } }`,
-      { d: { name: "Venta relámpago apagada", namespace: "cr", key: "flash_off", type: "boolean", ownerType: "COLLECTION",
+      { d: { name: "Venta relámpago apagada", namespace: "crweb", key: "flash_off", type: "boolean", ownerType: "COLLECTION",
         description: "true = el 15% está apagado; la página no muestra precios rebajados. Lo pone inventario.html.", access: { storefront: "PUBLIC_READ" } } });
     userErrors(d.metafieldDefinitionCreate.userErrors.filter((e) => !/TAKEN|already|existe/i.test(`${e.code} ${e.message}`)));
     flashDef = true;
@@ -29,7 +29,7 @@ async function setFlashOff(off) {
   const { collectionByHandle: col } = await adminQuery(`query C($h: String!) { collectionByHandle(handle: $h) { id } }`, { h: FLASH_HANDLE });
   if (!col) return;
   const r = await adminQuery(`mutation S($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { message } } }`,
-    { m: [{ ownerId: col.id, namespace: "cr", key: "flash_off", type: "boolean", value: String(!!off) }] });
+    { m: [{ ownerId: col.id, namespace: "crweb", key: "flash_off", type: "boolean", value: String(!!off) }] });
   userErrors(r.metafieldsSet.userErrors);
 }
 
