@@ -569,7 +569,8 @@ a.account-panel__perk:hover { background: var(--ctl-bg-hover); }
 .acct-status { padding: .2rem .6rem; border-radius: 99px; font-size: .75rem; font-weight: 600; background: var(--hover); }
 .acct-status--sent { color: #2fbf71; }
 .acct-status--processing { color: #f2b230; }
-.acct-status--refunded { color: var(--color-muted); }
+.acct-status--refunded, .acct-status--refundPart { color: var(--color-muted); }
+.acct-status--refunding { color: #4c9aff; }
 .acct-order__items { display: flex; flex-wrap: wrap; gap: .5rem; }
 .acct-item { display: inline-flex; align-items: center; gap: .5rem; padding: .3rem .7rem .3rem .3rem; border-radius: 12px; background: var(--hover); font-size: .8125rem; max-width: 100%; }
 .acct-item img { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; background: #fff; flex: none; }

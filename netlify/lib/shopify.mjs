@@ -127,6 +127,72 @@ export async function addPoints(customerId, entry, dedupe = () => false, extra =
   throw new Error("retry-exhausted");
 }
 
+// ---------- Puntos de un pedido reembolsado ----------
+// Deja los puntos del pedido como corresponde a lo que el cliente pagó de verdad (pagado − reembolsado).
+// Cuenta también los reembolsos "pendientes": con tarjeta, Shopify crea el reembolso al momento pero el banco lo
+// confirma días después. Si al final el reembolso falla, los puntos regresan.
+// Calcula contra el historial, así que se puede llamar las veces que sea sin restar doble.
+const ORDER_MONEY = `query O($id: ID!) { order(id: $id) { id name displayFinancialStatus customer { id }
+  transactions(first: 100) { kind status amountSet { shopMoney { amount } } } } }`;
+
+export function refundMoves(order, history) {
+  const oid = String(order.id).split("/").pop();
+  const sum = (kinds, statuses) => order.transactions.filter((x) => kinds.includes(x.kind) && statuses.includes(x.status))
+    .reduce((s, x) => s + Number(x.amountSet?.shopMoney?.amount || 0), 0);
+  const paid = sum(["SALE", "CAPTURE"], ["SUCCESS"]);
+  const refunded = sum(["REFUND"], ["SUCCESS", "PENDING"]);
+  const full = order.displayFinancialStatus === "REFUNDED" || (paid > 0 && refunded >= paid - 0.005);
+  const mine = (h) => h.order === oid || (!h.order && h.type === "refund" && h.label === order.name);
+  const net = (types) => history.filter((h) => types.includes(h.type) && mine(h)).reduce((s, h) => s + Number(h.points || 0), 0);
+  const moves = [];
+
+  const bought = history.find((h) => h.type === "order" && mine(h));
+  if (bought) {
+    const target = full ? 0 : refunded > 0 ? Math.min(bought.points, pointsFor(paid - refunded)) : bought.points;
+    const delta = target - net(["order", "refund", "refund-failed"]);
+    if (delta) moves.push({ type: delta < 0 ? "refund" : "refund-failed", order: oid, label: order.name, points: delta });
+  }
+  // Bono de bienvenida: se quita si se reembolsa completo el pedido que lo dio.
+  const bonus = history.find((h) => h.type === "signup" && mine(h));
+  if (bonus) {
+    const delta = (full ? 0 : bonus.points) - net(["signup", "signup-revoked", "signup-restored"]);
+    if (delta) moves.push({ type: delta < 0 ? "signup-revoked" : "signup-restored", order: oid, label: order.name, points: delta });
+  }
+  return moves;
+}
+
+export async function settleRefund(orderId) {
+  const { order } = await adminQuery(ORDER_MONEY, { id: orderId });
+  if (!order?.customer) return { skipped: "guest" };
+  for (let i = 0; i < 4; i++) {
+    const cur = await readLoyalty(order.customer.id);
+    if (!cur) return { skipped: "no-customer" };
+    const moves = refundMoves(order, cur.history);
+    if (!moves.length) return { skipped: "up-to-date" };
+    const date = new Date().toISOString();
+    const balance = Math.max(0, cur.balance + moves.reduce((s, m) => s + m.points, 0));
+    const errs = await writeLoyalty(cur.id, balance, cur.digest, [...moves.map((m) => ({ ...m, date })), ...cur.history]);
+    if (!errs.length) return { balance, moves: moves.length };
+    if (!errs.some((e) => /digest|stale|compare/i.test(`${e.code} ${e.message}`))) throw new Error(JSON.stringify(errs));
+  }
+  throw new Error("retry-exhausted");
+}
+
+// Repaso diario: pedidos con reembolso que cambiaron en los últimos días (por si un aviso de Shopify no llegó).
+export async function settleRecentRefunds(days = 7) {
+  const since = new Date(Date.now() - days * 864e5).toISOString();
+  let after = null, fixed = 0;
+  do {
+    const { orders } = await adminQuery(`query L($q: String!, $after: String) { orders(first: 100, query: $q, after: $after) {
+      pageInfo { hasNextPage endCursor } nodes { id refunds(first: 1) { id } } } }`, { q: `updated_at:>='${since}'`, after });
+    for (const o of orders.nodes) if (o.refunds.length) {
+      try { if ((await settleRefund(o.id)).moves) fixed++; } catch (e) { console.warn("reembolso", o.id, e); }
+    }
+    after = orders.pageInfo.hasNextPage ? orders.pageInfo.endCursor : null;
+  } while (after);
+  return fixed;
+}
+
 // ---------- Firma de webhooks ----------
 export function validWebhook(raw, hmac) {
   if (!hmac || !process.env.SHOPIFY_CLIENT_SECRET) return false;
@@ -136,7 +202,7 @@ export function validWebhook(raw, hmac) {
 }
 
 // ---------- Suscripciones de webhooks de la app ----------
-export const TOPICS = ["ORDERS_PAID", "REFUNDS_CREATE"];
+export const TOPICS = ["ORDERS_PAID", "REFUNDS_CREATE", "ORDER_TRANSACTIONS_CREATE"];
 export async function ensureWebhooks(baseUrl) {
   const url = `${baseUrl.replace(/\/$/, "")}/api/rewards/webhook`;
   const { webhookSubscriptions } = await adminQuery(`{ webhookSubscriptions(first: 50) { nodes { id topic uri } } }`);

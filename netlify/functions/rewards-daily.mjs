@@ -1,8 +1,9 @@
 // CR Rewards: tarea diaria (Netlify Scheduled Function, 1:00 a. m. hora del centro de México).
 //  - Cumpleaños: +200 puntos el día del cumpleaños (metacampo loyalty.birthday), una vez al año.
 //  - Caducidad: si un cliente con puntos no compra en 365 días, su saldo vuelve a 0 (REWARDS_EXPIRE=off lo apaga).
+//  - Repasa los reembolsos recientes y cuadra sus puntos.
 //  - Revisa que los webhooks sigan registrados.
-import { NS, RULES, adminQuery, addPoints, ensureWebhooks } from "../lib/shopify.mjs";
+import { NS, RULES, adminQuery, addPoints, ensureWebhooks, settleRecentRefunds } from "../lib/shopify.mjs";
 
 const EXPIRE = (process.env.REWARDS_EXPIRE || "on") !== "off";
 const TZ = "America/Mexico_City";
@@ -16,6 +17,7 @@ const LIST = `query L($after: String) { customers(first: 100, after: $after) {
 
 export default async () => {
   if (process.env.URL) await ensureWebhooks(process.env.URL).catch((e) => console.warn("webhooks", e));
+  const refunds = await settleRecentRefunds().catch((e) => { console.warn("reembolsos", e); return 0; });
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const year = today.slice(0, 4), md = today.slice(5);
   const yearAgo = Date.now() - 365 * 864e5;
@@ -40,7 +42,7 @@ export default async () => {
     after = customers.pageInfo.hasNextPage ? customers.pageInfo.endCursor : null;
   } while (after);
 
-  console.log(`CR Rewards ${today}: ${birthdays} cumpleaños, ${expired} saldos vencidos`);
+  console.log(`CR Rewards ${today}: ${birthdays} cumpleaños, ${expired} saldos vencidos, ${refunds} reembolsos cuadrados`);
 };
 
 export const config = { schedule: "0 7 * * *" };

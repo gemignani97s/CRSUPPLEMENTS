@@ -23,6 +23,7 @@ const QUERY = `query Account($n: Int!, $ns: String!, $key: String!) {
       nodes {
         id name processedAt financialStatus fulfillmentStatus cancelledAt
         totalPrice { amount currencyCode }
+        transactions { kind status transactionAmount { presentmentMoney { amount currencyCode } } }
         lineItems(first: 4) { nodes { title quantity image { url } } }
       }
     }
@@ -37,6 +38,7 @@ const ORDER = `query Order($id: ID!) {
     totalTax { amount currencyCode }
     totalRefunded { amount currencyCode }
     totalPrice { amount currencyCode }
+    transactions { kind status transactionAmount { presentmentMoney { amount currencyCode } } }
     shippingLine { title }
     shippingAddress { formatted(withName: true) }
     discountApplications(first: 5) { nodes { ... on DiscountCodeApplication { code } } }
@@ -273,6 +275,8 @@ function moveText(h) {
   if (h.type === "order") return t("acct.purchase", { n: h.label || "" });
   if (h.type === "refund") return t("acct.mv.refundOf", { n: h.label || "" });
   if (h.type === "redeem") return t("acct.mv.redeem", { code: h.code || "" });
+  if (h.type === "refund-failed") return t("acct.mv.refundFailed", { n: h.label || "" });
+  if (h.type === "signup-revoked") return t("acct.mv.signupRevoked", { n: h.label || "" });
   return t("acct.mv." + (["signup", "birthday", "expired"].includes(h.type) ? h.type : "adjust"));
 }
 
@@ -436,17 +440,33 @@ function toast(msg) {
 }
 
 // ---------- Pedidos ----------
-const statusOf = (o) => (o.cancelledAt ? "cancelled" : /REFUNDED|VOIDED/.test(o.financialStatus) ? "refunded"
+// Reembolso de un pedido. Con tarjeta, Shopify lo deja "pendiente" hasta que el banco lo confirma y mientras tanto
+// el pedido sigue como PAID, por eso se mira movimiento por movimiento. null = sin reembolso.
+function refundOf(o) {
+  const tx = o.transactions || [];
+  const sum = (kinds, statuses) => tx.filter((x) => kinds.includes(x.kind) && statuses.includes(x.status))
+    .reduce((s, x) => s + Number(x.transactionAmount?.presentmentMoney?.amount || 0), 0);
+  const paid = sum(["SALE", "CAPTURE"], ["SUCCESS"]), pending = sum(["REFUND"], ["PENDING"]);
+  const amount = sum(["REFUND"], ["SUCCESS"]) + pending;
+  if (!amount) return o.financialStatus === "REFUNDED" ? { full: true, pending: false, paid: 0, amount: 0 } : null;
+  return { paid, amount, pending: pending > 0, full: o.financialStatus === "REFUNDED" || (paid > 0 && amount >= paid - 0.005) };
+}
+const refundKey = (r) => (r.pending ? "refunding" : r.full ? "refunded" : "refundPart");
+
+const statusOf = (o) => (o.cancelledAt || o.financialStatus === "VOIDED" ? "cancelled" : refundOf(o)?.full ? refundKey(refundOf(o))
   : o.fulfillmentStatus === "FULFILLED" ? "sent" : o.fulfillmentStatus === "PARTIALLY_FULFILLED" ? "partial" : "processing");
 
 function order(o) {
   const items = o.lineItems?.nodes || [];
-  const status = statusOf(o);
+  const status = statusOf(o), r = refundOf(o);
+  const badge = (s) => `<span class="acct-status acct-status--${s}">${esc(t("acct.st." + s))}</span>`;
+  // Reembolsado completo: Shopify deja el total en $0; se muestra lo que se pagó.
+  const total = r?.full && r.paid ? r.paid : o.totalPrice.amount;
   return `<li class="acct-order glass" data-order="${esc(o.id)}">
     <div class="acct-order__head">
       <strong>${esc(o.name)}</strong><span class="acct-muted">${esc(date(o.processedAt))}</span>
-      <span class="acct-status acct-status--${status}">${esc(t("acct.st." + status))}</span>
-      <strong class="acct-order__total">${esc(m(o.totalPrice.amount, o.totalPrice.currencyCode))}</strong>
+      ${badge(status)}${r && refundKey(r) !== status ? badge(refundKey(r)) : ""}
+      <strong class="acct-order__total">${esc(m(total, o.totalPrice.currencyCode))}</strong>
     </div>
     <div class="acct-order__items">${items.map((i) => `<span class="acct-item">${i.image?.url
       ? `<img src="${esc(img(i.image.url, 120))}" alt="" loading="lazy" decoding="async">` : ""}<span>${esc(i.title)}${i.quantity > 1 ? ` ×${i.quantity}` : ""}</span></span>`).join("")}</div>
@@ -476,7 +496,7 @@ function bindOrders(box) {
 
 const SHIP = ["CONFIRMED", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED"];
 function orderDetail(o) {
-  const status = statusOf(o);
+  const status = statusOf(o), r = refundOf(o), cur = o.totalPrice.currencyCode;
   const fl = (o.fulfillments?.nodes || []).filter((f) => f.status !== "CANCELLED");
   const latest = fl.map((f) => f.latestShipmentStatus).filter(Boolean);
   const reached = status === "cancelled" ? -1 : Math.max(fl.length ? 1 : 0, ...latest.map((s) => SHIP.indexOf(s) + 1).filter((n) => n > 0));
@@ -486,7 +506,8 @@ function orderDetail(o) {
   const eta = fl.map((f) => f.estimatedDeliveryAt).filter(Boolean)[0];
 
   return `
-    ${status === "cancelled" ? `<p class="acct-notice">${esc(t("acct.st.cancelled"))}</p>` : `
+    ${r ? `<p class="acct-notice">${esc(t(r.pending ? "acct.refundPending" : r.full ? "acct.refundDone" : "acct.refundPartDone", { v: m(r.amount, cur) }))}</p>` : ""}
+    ${status === "cancelled" ? `<p class="acct-notice">${esc(t("acct.st.cancelled"))}</p>` : r?.full ? "" : `
     <ol class="acct-steps" aria-label="${esc(t("acct.progress"))}">${steps.map((s, i) => `<li class="${i <= reached ? "is-done" : ""}">${esc(t("acct.step." + s))}</li>`).join("")}</ol>
     ${eta ? `<p class="acct-muted acct-small">${esc(t("acct.eta", { d: date(eta) }))}</p>` : ""}`}
     ${tracking.length ? `<div class="acct-tracking">${tracking.map((x) => `<p><strong>${esc(x.company || t("acct.carrier"))}</strong> · ${esc(x.number || "")}
@@ -499,12 +520,16 @@ function orderDetail(o) {
       ${o.shippingAddress ? `<div><h3>${esc(t("acct.shipTo"))}</h3><p>${(o.shippingAddress.formatted || []).map(esc).join("<br>")}</p>
         ${o.shippingLine?.title ? `<p class="acct-muted acct-small">${esc(o.shippingLine.title)}</p>` : ""}</div>` : ""}
       <dl class="acct-totals">
+        ${r?.paid ? `
+        <div><dt>${esc(t("acct.paid"))}</dt><dd>${esc(m(r.paid, cur))}</dd></div>
+        <div><dt>${esc(t(r.pending ? "acct.st.refunding" : "acct.refunded"))}</dt><dd>−${esc(m(r.amount, cur))}</dd></div>
+        <div class="acct-totals__sum"><dt>${esc(t("acct.total"))}</dt><dd>${esc(m(Math.max(0, r.paid - r.amount), cur))}</dd></div>` : `
         ${o.subtotal ? `<div><dt>${esc(t("acct.subtotal"))}</dt><dd>${esc(mv(o.subtotal))}</dd></div>` : ""}
         ${codes.length ? `<div><dt>${esc(t("acct.discount"))}</dt><dd>${esc(codes.join(", "))}</dd></div>` : ""}
         <div><dt>${esc(t("acct.shipping"))}</dt><dd>${esc(mv(o.totalShipping))}</dd></div>
         ${o.totalTax && Number(o.totalTax.amount) ? `<div><dt>${esc(t("acct.tax"))}</dt><dd>${esc(mv(o.totalTax))}</dd></div>` : ""}
         ${Number(o.totalRefunded?.amount) ? `<div><dt>${esc(t("acct.refunded"))}</dt><dd>−${esc(mv(o.totalRefunded))}</dd></div>` : ""}
-        <div class="acct-totals__sum"><dt>${esc(t("acct.total"))}</dt><dd>${esc(mv(o.totalPrice))}</dd></div>
+        <div class="acct-totals__sum"><dt>${esc(t("acct.total"))}</dt><dd>${esc(mv(o.totalPrice))}</dd></div>`}
       </dl>
     </div>
     <p class="acct-muted acct-small">${esc(t("acct.help"))}</p>`;
